@@ -1,0 +1,69 @@
+package com.chris.kaldis.cinelog.media;
+
+import jakarta.persistence.*;
+import lombok.Getter;
+import lombok.NoArgsConstructor;
+import lombok.Setter;
+import lombok.ToString;
+import org.hibernate.annotations.Generated;
+import org.hibernate.generator.EventType;
+
+import java.time.OffsetDateTime;
+import java.util.HashSet;
+import java.util.Set;
+
+@NoArgsConstructor
+@Getter
+@Setter
+@Entity
+@Table(name = "media_item")
+public class MediaItem {
+
+    @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    private Long id;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "media_type", nullable = false, length = 31)
+    private MediaType mediaType = MediaType.MOVIE;
+
+    @Column(nullable = false)
+    private String title;
+
+    private String director;
+
+    @Column(name = "runtime_minutes")
+    private Integer runtimeMinutes;
+
+    @Column(name = "release_year")
+    private Integer releaseYear;
+
+    @Column(name = "tmdb_id", unique = true)
+    private Integer tmdbId;
+
+    @Generated(event = EventType.INSERT)
+    @Column(name = "created_at", nullable = false, updatable = false, insertable = false)
+    private OffsetDateTime createdAt;
+
+    @ManyToMany
+    @JoinTable(
+            name = "media_item_genre",
+            joinColumns = @JoinColumn(name = "media_item_id"),
+            inverseJoinColumns = @JoinColumn(name = "genre_id")
+    )
+    private Set<Genre> genres = new HashSet<>();
+
+    @ToString.Exclude
+    @OneToMany(mappedBy = "mediaItem", cascade = CascadeType.ALL, orphanRemoval = true)
+    private Set<Viewing> viewings = new HashSet<>();
+
+    public MediaItem(String title) {
+        this.title = title;
+    }
+
+    public void addViewing(Viewing viewing) {
+        viewings.add(viewing);
+        viewing.setMediaItem(this);
+    }
+
+}
