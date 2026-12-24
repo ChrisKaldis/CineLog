@@ -1,0 +1,60 @@
+/* CineLog dark warm theme (Lumo variable overrides) */
+:root {
+  --lumo-base-color: #201711;
+  --lumo-primary-color: #e89a3c;
+  --lumo-primary-text-color: #f2b25c;
+  --lumo-primary-contrast-color: #241705;
+  --lumo-body-text-color: #f2e7d8;
+  --lumo-secondary-text-color: #cbb59c;
+  --lumo-light-body-text-color: #f2e7d8;
+  --lumo-error-color: #e06c5a;
+  --lumo-success-color: #8fae7e;
+  --lumo-warning-color: #e0a13c;
+  --lumo-contrast: #f2e7d8;
+  --lumo-contrast-5pct: rgba(242, 231, 216, 0.05);
+  --lumo-contrast-10pct: rgba(242, 231, 216, 0.1);
+  --lumo-contrast-20pct: rgba(242, 231, 216, 0.2);
+  --lumo-contrast-30pct: rgba(242, 231, 216, 0.3);
+  --lumo-contrast-40pct: rgba(242, 231, 216, 0.4);
+  --lumo-contrast-50pct: rgba(242, 231, 216, 0.5);
+  --lumo-contrast-60pct: rgba(242, 231, 216, 0.6);
+  --lumo-contrast-70pct: rgba(242, 231, 216, 0.7);
+  --lumo-contrast-80pct: rgba(242, 231, 216, 0.8);
+  --lumo-contrast-90pct: rgba(242, 231, 216, 0.9);
+  --lumo-contrast-95pct: rgba(242, 231, 216, 0.95);
+  --lumo-border-radius: 8px;
+}
+
+html,
+body {
+  background-color: #201711;
+  color: #f2e7d8;
+}
+
+/* Top navigation links */
+a.nav-link {
+  color: var(--lumo-primary-text-color);
+  font-weight: 600;
+  text-decoration: none;
+  font-size: var(--lumo-font-size-m);
+}
+
+a.nav-link:hover {
+  text-decoration: underline;
+}
+
+/* Poster images */
+.poster-thumb {
+  border-radius: 4px;
+}
+
+/* Shared TMDB attribution */
+.app-footer {
+  color: var(--lumo-secondary-text-color);
+  font-size: var(--lumo-font-size-s);
+  padding-top: var(--lumo-space-m);
+}
+
+.app-footer a {
+  color: inherit;
+}
