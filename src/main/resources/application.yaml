@@ -14,3 +14,6 @@ spring:
       ddl-auto: validate
   flyway:
     enabled: true
+
+tmdb:
+  access-token: ${TMDB_ACCESS_TOKEN:}

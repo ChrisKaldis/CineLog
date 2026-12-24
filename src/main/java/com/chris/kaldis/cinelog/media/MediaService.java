@@ -27,10 +27,20 @@ public class MediaService {
                 LocalDate.of(year, 12, 31));
     }
 
+    @Transactional(readOnly = true)
+    public Viewing getViewing(Long id) {
+        return requireViewing(id);
+    }
+
     @Transactional
     public Viewing logViewing(LogViewing input) {
         MediaItem item = findExistingMovie(input)
                 .orElseGet(() -> newMovie(input));
+
+        // Backfill the poster when the movie already exists without one
+        if (item.getPosterPath() == null && input.posterPath() != null) {
+            item.setPosterPath(input.posterPath());
+        }
 
         for (String name : input.genres()) {
             Genre genre = genres.findByName(name)
@@ -46,16 +56,57 @@ public class MediaService {
         return viewing;
     }
 
-    private Optional<MediaItem> findExistingMovie(LogViewing input) {
-        if (input.releaseYear() != null) {
-            return mediaItems.findByTitleIgnoreCaseAndReleaseYear(input.title(), input.releaseYear());
+    @Transactional
+    public Viewing updateViewing(Long id, LogViewing input) {
+        Viewing viewing = requireViewing(id);
+        MediaItem item = viewing.getMediaItem();
+
+        if (input.tmdbId() != null) {
+            mediaItems.findByTmdbId(input.tmdbId())
+                    .filter(other -> !other.getId().equals(item.getId()))
+                    .ifPresent(other -> {
+                        throw new IllegalArgumentException("This TMDB movie is already logged");
+                    });
         }
-        // No release year: reuse the existing item only when the title matches exactly one
-        // movie, otherwise we risk attaching the viewing to the wrong film.
-        List<MediaItem> matches = mediaItems.findByTitleIgnoreCase(input.title());
-        return matches.size() == 1
-                ? Optional.of(matches.get(0))
-                : Optional.empty();
+
+        item.setTitle(input.title());
+        item.setDirector(input.director());
+        item.setReleaseYear(input.releaseYear());
+        item.setRuntimeMinutes(input.runtimeMinutes());
+        item.setTmdbId(input.tmdbId());
+        item.setPosterPath(input.posterPath());
+
+        item.getGenres().clear();
+        for (String name : input.genres()) {
+            Genre genre = genres.findByName(name)
+                    .orElseGet(() -> genres.save(new Genre(name)));
+            item.getGenres().add(genre);
+        }
+
+        viewing.setWatchedOn(input.watchedOn());
+        viewing.setInCinema(input.inCinema());
+        viewing.setComments(input.comments());
+        return viewing;
+    }
+
+    @Transactional
+    public void deleteViewing(Long id) {
+        viewings.delete(requireViewing(id));
+    }
+
+    private Viewing requireViewing(Long id) {
+        return viewings.findById(id)
+                .orElseThrow(() -> new IllegalArgumentException("Viewing not found"));
+    }
+
+    private Optional<MediaItem> findExistingMovie(LogViewing input) {
+        if (input.tmdbId() != null) {
+            return mediaItems.findByTmdbId(input.tmdbId());
+        }
+        if (input.releaseYear() == null) {
+            return Optional.empty();
+        }
+        return mediaItems.findByTitleIgnoreCaseAndReleaseYear(input.title(), input.releaseYear());
     }
 
     private MediaItem newMovie(LogViewing input) {
@@ -64,6 +115,8 @@ public class MediaService {
         item.setDirector(input.director());
         item.setReleaseYear(input.releaseYear());
         item.setRuntimeMinutes(input.runtimeMinutes());
+        item.setTmdbId(input.tmdbId());
+        item.setPosterPath(input.posterPath());
         return item;
     }
 }

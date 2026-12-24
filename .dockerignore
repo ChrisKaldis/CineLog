@@ -5,4 +5,5 @@
 !.env.example
 target/
 src/main/frontend/generated/
+src/main/bundles/*.bundle
 *.log

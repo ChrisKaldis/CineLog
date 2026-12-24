@@ -20,6 +20,7 @@ secrets/
 
 # Generated frontend assets and local data
 /src/main/frontend/generated/
+/src/main/bundles/*.bundle
 *.log
 *.dump
 *.backup

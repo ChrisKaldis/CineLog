@@ -11,5 +11,19 @@ public record LogViewing(
         Set<String> genres,
         LocalDate watchedOn,
         boolean inCinema,
-        String comments) {
+        String comments,
+        Integer tmdbId,
+        String posterPath
+) {
+    public LogViewing(
+            String title,
+            Integer releaseYear,
+            String director,
+            Integer runtimeMinutes,
+            Set<String> genres,
+            LocalDate watchedOn,
+            boolean inCinema,
+            String comments) {
+        this(title, releaseYear, director, runtimeMinutes, genres, watchedOn, inCinema, comments, null, null);
+    }
 }

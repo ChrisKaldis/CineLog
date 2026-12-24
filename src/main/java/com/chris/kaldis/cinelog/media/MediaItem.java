@@ -41,6 +41,9 @@ public class MediaItem {
     @Column(name = "tmdb_id", unique = true)
     private Integer tmdbId;
 
+    @Column(name = "poster_path")
+    private String posterPath;
+
     @Generated(event = EventType.INSERT)
     @Column(name = "created_at", nullable = false, updatable = false, insertable = false)
     private OffsetDateTime createdAt;
