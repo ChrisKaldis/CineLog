@@ -31,6 +31,10 @@ body {
   color: #f2e7d8;
 }
 
+vaadin-notification-card::part(content) {
+  color: var(--lumo-body-text-color);
+}
+
 /* Top navigation links */
 a.nav-link {
   color: var(--lumo-primary-text-color);

@@ -11,12 +11,14 @@ import com.vaadin.flow.component.UI;
 import com.vaadin.flow.component.button.Button;
 import com.vaadin.flow.component.checkbox.Checkbox;
 import com.vaadin.flow.component.datepicker.DatePicker;
+import com.vaadin.flow.component.dialog.Dialog;
 import com.vaadin.flow.component.html.H2;
 import com.vaadin.flow.component.html.Image;
 import com.vaadin.flow.component.formlayout.FormLayout;
 import com.vaadin.flow.component.notification.Notification;
 import com.vaadin.flow.component.orderedlayout.FlexComponent;
 import com.vaadin.flow.component.orderedlayout.HorizontalLayout;
+import com.vaadin.flow.component.orderedlayout.VerticalLayout;
 import com.vaadin.flow.component.textfield.IntegerField;
 import com.vaadin.flow.component.textfield.TextArea;
 import com.vaadin.flow.component.textfield.TextField;
@@ -25,9 +27,11 @@ import com.vaadin.flow.router.BeforeEnterObserver;
 import com.vaadin.flow.router.PageTitle;
 import com.vaadin.flow.router.Route;
 import com.vaadin.flow.router.RouteAlias;
+import org.jspecify.annotations.NonNull;
 
 import java.time.LocalDate;
 import java.util.Arrays;
+import java.util.List;
 import java.util.Set;
 import java.util.stream.Collectors;
 
@@ -196,8 +200,36 @@ public class AddMovieView extends MainLayout implements BeforeEnterObserver {
             Notification.show("Enter a title first");
             return;
         }
-        lookupService.findBestMatch(titleField.getValue().trim(), releaseYearField.getValue())
-                .ifPresentOrElse(this::fill, () -> Notification.show("No TMDB match found"));
+        List<MovieLookup> matches = lookupService.findMatches(
+                titleField.getValue().trim(), releaseYearField.getValue(), 5);
+        if (matches.isEmpty()) {
+            Notification.show("No TMDB match found");
+            return;
+        }
+
+        Dialog dialog = new Dialog();
+        dialog.setHeaderTitle("Pick the right film");
+
+        VerticalLayout options = createOptions(matches, dialog);
+
+        dialog.add(options);
+        dialog.getFooter().add(new Button("Cancel", e -> dialog.close()));
+        dialog.open();
+    }
+
+    private @NonNull VerticalLayout createOptions(List<MovieLookup> matches, Dialog dialog) {
+        VerticalLayout options = new VerticalLayout();
+        for (MovieLookup m : matches) {
+            String year = m.releaseYear() == null ? "unknown year" : String.valueOf(m.releaseYear());
+            String director = m.director() == null ? "unknown director" : m.director();
+            Button option = new Button(m.title() + " (" + year + ") · " + director, e -> {
+                fill(m);
+                dialog.close();
+            });
+            option.setWidthFull();
+            options.add(option);
+        }
+        return options;
     }
 
     private void fill(MovieLookup m) {

@@ -3,6 +3,7 @@ package com.chris.kaldis.cinelog.tmdb;
 import org.springframework.stereotype.Service;
 
 import java.util.Collections;
+import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
@@ -23,6 +24,14 @@ public class TmdbLookupService {
                 .findFirst()
                 .map(first -> client.movieDetails(first.id()))
                 .map(this::toLookup);
+    }
+
+    public List<MovieLookup> findMatches(String title, Integer year, int limit) {
+        return client.searchMovies(title, year).stream()
+                .limit(limit)
+                .map(result -> client.movieDetails(result.id()))
+                .map(this::toLookup)
+                .toList();
     }
 
     private MovieLookup toLookup(TmdbClient.MovieDetails d) {
