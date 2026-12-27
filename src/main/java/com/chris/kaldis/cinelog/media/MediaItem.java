@@ -44,6 +44,7 @@ public class MediaItem {
     @Column(name = "poster_path")
     private String posterPath;
 
+    // Set by the database (DEFAULT now()); Hibernate reads it back after insert.
     @Generated(event = EventType.INSERT)
     @Column(name = "created_at", nullable = false, updatable = false, insertable = false)
     private OffsetDateTime createdAt;
@@ -64,6 +65,7 @@ public class MediaItem {
         this.title = title;
     }
 
+    // Keeps both sides in sync; Viewing.mediaItem is the owning side of the relationship.
     public void addViewing(Viewing viewing) {
         viewings.add(viewing);
         viewing.setMediaItem(this);

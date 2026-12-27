@@ -30,12 +30,13 @@ public class Viewing {
     @Column(name = "watched_on", nullable = false)
     private LocalDate watchedOn;
 
-    @Column(name = "in_cinema")
+    @Column(name = "in_cinema", nullable = false)
     private boolean inCinema = false;
 
     @Column(name = "comments")
     private String comments;
 
+    // Set by the database (DEFAULT now()); Hibernate reads it back after insert.
     @Generated(event = EventType.INSERT)
     @Column(name = "created_at", nullable = false, updatable = false, insertable = false)
     private OffsetDateTime createdAt;
@@ -57,6 +58,8 @@ public class Viewing {
 
     @Override
     public int hashCode() {
+        // Constant on purpose: the id is assigned at insert, after this object may
+        // already sit in a HashSet (MediaItem.viewings).
         return getClass().hashCode();
     }
 

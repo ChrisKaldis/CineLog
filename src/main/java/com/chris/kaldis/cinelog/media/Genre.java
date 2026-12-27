@@ -20,7 +20,7 @@ public class Genre {
     @Column(nullable = false, unique = true, length = 63)
     private String name;
 
-    public Genre (String name) {
+    public Genre(String name) {
         this.name = name;
     }
 
