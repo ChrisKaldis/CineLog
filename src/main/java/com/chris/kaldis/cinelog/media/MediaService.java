@@ -4,8 +4,10 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDate;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 
 @Service
 public class MediaService {
@@ -42,11 +44,7 @@ public class MediaService {
             item.setPosterPath(input.posterPath());
         }
 
-        for (String name : input.genres()) {
-            Genre genre = genres.findByName(name)
-                    .orElseGet(() -> genres.save(new Genre(name)));
-            item.getGenres().add(genre);
-        }
+        item.getGenres().addAll(resolveGenres(input.genres()));
 
         Viewing viewing = new Viewing(input.watchedOn(), input.inCinema(), input.comments());
         item.addViewing(viewing);
@@ -77,11 +75,7 @@ public class MediaService {
         item.setPosterPath(input.posterPath());
 
         item.getGenres().clear();
-        for (String name : input.genres()) {
-            Genre genre = genres.findByName(name)
-                    .orElseGet(() -> genres.save(new Genre(name)));
-            item.getGenres().add(genre);
-        }
+        item.getGenres().addAll(resolveGenres(input.genres()));
 
         viewing.setWatchedOn(input.watchedOn());
         viewing.setInCinema(input.inCinema());
@@ -91,12 +85,26 @@ public class MediaService {
 
     @Transactional
     public void deleteViewing(Long id) {
-        viewings.delete(requireViewing(id));
+        Viewing viewing = requireViewing(id);
+        MediaItem item = viewing.getMediaItem();
+        viewings.delete(viewing);
+        if (!viewings.existsByMediaItemId(item.getId())) {
+            mediaItems.delete(item);
+        }
     }
 
     private Viewing requireViewing(Long id) {
-        return viewings.findById(id)
-                .orElseThrow(() -> new IllegalArgumentException("Viewing not found"));
+        return viewings.findWithDetailsById(id)
+            .orElseThrow(() -> new IllegalArgumentException("Viewing not found"));
+    }
+
+    private Set<Genre> resolveGenres(Set<String> names) {
+        Set<Genre> resolved = new HashSet<>();
+        for (String name : names) {
+            resolved.add(genres.findByNameIgnoreCase(name)
+                    .orElseGet(() -> genres.save(new Genre(name))));
+        }
+        return resolved;
     }
 
     private Optional<MediaItem> findExistingMovie(LogViewing input) {

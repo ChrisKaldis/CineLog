@@ -5,7 +5,6 @@ import org.springframework.stereotype.Service;
 import java.util.Collections;
 import java.util.List;
 import java.util.Objects;
-import java.util.Optional;
 import java.util.Set;
 import java.util.stream.Collectors;
 
@@ -18,18 +17,11 @@ public class TmdbLookupService {
         this.client = client;
     }
 
-    /** Returns the top search match, with full details, or empty if nothing matched. */
-    public Optional<MovieLookup> findBestMatch(String title, Integer year) {
-        return client.searchMovies(title, year).stream()
-                .findFirst()
-                .map(first -> client.movieDetails(first.id()))
-                .map(this::toLookup);
-    }
-
     public List<MovieLookup> findMatches(String title, Integer year, int limit) {
         return client.searchMovies(title, year).stream()
                 .limit(limit)
                 .map(result -> client.movieDetails(result.id()))
+                .filter(Objects::nonNull)
                 .map(this::toLookup)
                 .toList();
     }

@@ -35,6 +35,8 @@ public class MoviesView extends MainLayout {
         yearFilter.setValue(LocalDate.now().getYear());
         yearFilter.setStepButtonsVisible(true);
         yearFilter.addValueChangeListener(e -> refresh());
+        yearFilter.setMin(1888);
+        yearFilter.setMax(2100);
 
         configureGrid();
 

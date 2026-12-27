@@ -28,6 +28,7 @@ import com.vaadin.flow.router.PageTitle;
 import com.vaadin.flow.router.Route;
 import com.vaadin.flow.router.RouteAlias;
 import org.jspecify.annotations.NonNull;
+import org.springframework.web.client.RestClientException;
 
 import java.time.LocalDate;
 import java.util.Arrays;
@@ -78,6 +79,10 @@ public class AddMovieView extends MainLayout implements BeforeEnterObserver {
 
         save.addThemeNames("primary");
         save.addClickListener(e -> save());
+
+        releaseYearField.setMin(1888);
+        releaseYearField.setMax(2100);
+        runtimeField.setMin(1);
 
         FormLayout form = new FormLayout(
                 releaseYearField, directorField, runtimeField,
@@ -137,6 +142,10 @@ public class AddMovieView extends MainLayout implements BeforeEnterObserver {
         String title = titleField.getValue().trim();
         if (title.isEmpty() || watchedOnField.isEmpty()) {
             Notification.show("Title and watched date are required");
+            return;
+        }
+
+        if (!isValid()) {
             return;
         }
 
@@ -200,8 +209,13 @@ public class AddMovieView extends MainLayout implements BeforeEnterObserver {
             Notification.show("Enter a title first");
             return;
         }
-        List<MovieLookup> matches = lookupService.findMatches(
-                titleField.getValue().trim(), releaseYearField.getValue(), 5);
+        List<MovieLookup> matches;
+        try {
+            matches = lookupService.findMatches(titleField.getValue().trim(), releaseYearField.getValue(), 5);
+        } catch (RestClientException e) {
+            Notification.show("TMDB lookup failed. Check TMDB_ACCESS_TOKEN and your connection.");
+            return;
+        }
         if (matches.isEmpty()) {
             Notification.show("No TMDB match found");
             return;
@@ -266,5 +280,19 @@ public class AddMovieView extends MainLayout implements BeforeEnterObserver {
 
     private String textOrEmpty(String value) {
         return value == null ? "" : value;
+    }
+
+    private boolean isValid() {
+        Integer year = releaseYearField.getValue();
+        if (year != null && (year < 1888 || year > 2100)) {
+            Notification.show("Release year must be between 1888 and 2100");
+            return false;
+        }
+        Integer runtime = runtimeField.getValue();
+        if (runtime != null && runtime < 1) {
+            Notification.show("Runtime must be at least 1 minute");
+            return false;
+        }
+        return true;
     }
 }

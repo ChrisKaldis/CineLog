@@ -14,5 +14,10 @@ public interface ViewingRepository extends JpaRepository<Viewing, Long> {
     Optional<Viewing> findById(Long id);
 
     @EntityGraph(attributePaths = {"mediaItem", "mediaItem.genres"})
+    Optional<Viewing> findWithDetailsById(Long id);
+
+    boolean existsByMediaItemId(Long mediaItemId);
+
+    @EntityGraph(attributePaths = {"mediaItem", "mediaItem.genres"})
     List<Viewing> findByWatchedOnBetweenOrderByWatchedOnAsc(LocalDate start, LocalDate end);
 }
