@@ -59,7 +59,7 @@ public class MoviesView extends MainLayout {
         grid.addColumn(Viewing::getWatchedOn).setHeader("Watched on").setAutoWidth(true);
         grid.addColumn(v -> v.getMediaItem().getTitle()).setHeader("Title").setAutoWidth(true);
         grid.addColumn(v -> v.getMediaItem().getReleaseYear()).setHeader("Year").setAutoWidth(true);
-        grid.addColumn(v -> v.getMediaItem().getDirector()).setHeader("Director").setAutoWidth(true);
+        grid.addColumn(v -> v.getMediaItem().directorNames()).setHeader("Director").setAutoWidth(true);
         grid.addColumn(v -> v.getMediaItem().getRuntimeMinutes()).setHeader("Minutes").setAutoWidth(true);
         grid.addColumn(v -> Genre.displayNames(v.getMediaItem().getGenres()))
                 .setHeader("Genres").setAutoWidth(true);

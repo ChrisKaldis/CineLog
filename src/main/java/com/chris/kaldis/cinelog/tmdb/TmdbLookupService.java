@@ -27,7 +27,7 @@ public class TmdbLookupService {
     }
 
     private MovieLookup toLookup(TmdbClient.MovieDetails d) {
-        return new MovieLookup(d.id(), d.title(), parseYear(d.releaseDate()), findDirector(d.credits()),
+        return new MovieLookup(d.id(), d.title(), parseYear(d.releaseDate()), findDirectors(d.credits()),
                 d.runtime(), parseGenres(d.genres()), d.posterPath());
     }
 
@@ -38,15 +38,15 @@ public class TmdbLookupService {
         return Integer.parseInt(releaseDate.substring(0, 4));
     }
 
-    private String findDirector(TmdbClient.Credits credits) {
+    private List<String> findDirectors(TmdbClient.Credits credits) {
         if (credits == null || credits.crew() == null) {
-            return null;
+            return List.of();
         }
         return credits.crew().stream()
                 .filter(c -> "Director".equals(c.job()))
                 .map(TmdbClient.CrewMember::name)
-                .findFirst()
-                .orElse(null);
+                .filter(Objects::nonNull)
+                .toList();
     }
 
     private Set<String> parseGenres(List<TmdbClient.Genre> genres) {

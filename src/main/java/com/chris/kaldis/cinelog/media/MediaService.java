@@ -15,11 +15,14 @@ public class MediaService {
     private final MediaItemRepository mediaItems;
     private final GenreRepository genres;
     private final ViewingRepository viewings;
+    private final PersonRepository people;
 
-    public MediaService(MediaItemRepository mediaItems, GenreRepository genres, ViewingRepository viewings) {
+    public MediaService(MediaItemRepository mediaItems, GenreRepository genres,
+                        ViewingRepository viewings, PersonRepository people) {
         this.mediaItems = mediaItems;
         this.genres = genres;
         this.viewings = viewings;
+        this.people = people;
     }
 
     @Transactional(readOnly = true)
@@ -108,7 +111,7 @@ public class MediaService {
             // movie, otherwise we risk attaching the viewing to the wrong film.
             List<MediaItem> matches = mediaItems.findByTitleIgnoreCase(input.title());
             return matches.size() == 1
-                    ? Optional.of(matches.get(0))
+                    ? Optional.of(matches.getFirst())
                     : Optional.empty();
         }
         return mediaItems.findByTitleIgnoreCaseAndReleaseYear(input.title(), input.releaseYear());
@@ -123,10 +126,27 @@ public class MediaService {
 
     // Single place that maps LogViewing fields onto a media item.
     private void applyDetails(MediaItem item, LogViewing input) {
-        item.setDirector(input.director());
+        item.getDirectors().addAll(resolvePeople(input.director()));
         item.setReleaseYear(input.releaseYear());
         item.setRuntimeMinutes(input.runtimeMinutes());
         item.setTmdbId(input.tmdbId());
         item.setPosterPath(input.posterPath());
     }
+
+    private Set<Person> resolvePeople(String text) {
+        Set<Person> resolved = new HashSet<>();
+        if (text == null || text.isBlank()) {
+            return resolved;
+        }
+        for (String raw : text.split(",")) {
+            String name = raw.trim();
+            if (name.isEmpty()) {
+                continue;
+            }
+            resolved.add(people.findByNameIgnoreCase(name)
+                    .orElseGet(() -> people.save(new Person(name))));
+        }
+        return resolved;
+    }
+
 }

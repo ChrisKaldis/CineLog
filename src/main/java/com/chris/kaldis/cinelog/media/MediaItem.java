@@ -1,16 +1,14 @@
 package com.chris.kaldis.cinelog.media;
 
 import jakarta.persistence.*;
-import lombok.Getter;
-import lombok.NoArgsConstructor;
-import lombok.Setter;
-import lombok.ToString;
+import lombok.*;
 import org.hibernate.annotations.Generated;
 import org.hibernate.generator.EventType;
 
 import java.time.OffsetDateTime;
 import java.util.HashSet;
 import java.util.Set;
+import java.util.stream.Collectors;
 
 @NoArgsConstructor
 @Getter
@@ -30,8 +28,6 @@ public class MediaItem {
     @Column(nullable = false)
     private String title;
 
-    private String director;
-
     @Column(name = "runtime_minutes")
     private Integer runtimeMinutes;
 
@@ -48,6 +44,15 @@ public class MediaItem {
     @Generated(event = EventType.INSERT)
     @Column(name = "created_at", nullable = false, updatable = false, insertable = false)
     private OffsetDateTime createdAt;
+
+    @Setter(AccessLevel.NONE)
+    @ManyToMany
+    @JoinTable(
+            name = "media_item_director",
+            joinColumns = @JoinColumn(name = "media_item_id"),
+            inverseJoinColumns = @JoinColumn(name = "person_id")
+    )
+    private Set<Person> directors = new HashSet<>();
 
     @ManyToMany
     @JoinTable(
@@ -69,6 +74,13 @@ public class MediaItem {
     public void addViewing(Viewing viewing) {
         viewings.add(viewing);
         viewing.setMediaItem(this);
+    }
+
+    public String directorNames() {
+    return directors.stream()
+            .map(Person::getName)
+            .sorted()
+            .collect(Collectors.joining(", "));
     }
 
 }

@@ -55,7 +55,7 @@ public class AddMovieView extends MainLayout implements BeforeEnterObserver {
     private final H2 heading = new H2("Log a movie");
     private final TextField titleField = new TextField("Title");
     private final IntegerField releaseYearField = new IntegerField("Release year");
-    private final TextField directorField = new TextField("Director");
+    private final TextField directorField = new TextField("Directors (comma separated)");
     private final IntegerField runtimeField = new IntegerField("Runtime (minutes)");
     private final TextField genresField = new TextField("Genres (comma separated)");
     private final DatePicker watchedOnField = new DatePicker("Watched on");
@@ -127,7 +127,7 @@ public class AddMovieView extends MainLayout implements BeforeEnterObserver {
         posterPath = item.getPosterPath();
         titleField.setValue(item.getTitle());
         setInteger(releaseYearField, item.getReleaseYear());
-        directorField.setValue(textOrEmpty(item.getDirector()));
+        directorField.setValue(item.directorNames());
         setInteger(runtimeField, item.getRuntimeMinutes());
         genresField.setValue(Genre.displayNames(item.getGenres()));
         watchedOnField.setValue(viewing.getWatchedOn());
@@ -233,8 +233,8 @@ public class AddMovieView extends MainLayout implements BeforeEnterObserver {
         VerticalLayout options = new VerticalLayout();
         for (MovieLookup m : matches) {
             String year = m.releaseYear() == null ? "unknown year" : String.valueOf(m.releaseYear());
-            String director = m.director() == null ? "unknown director" : m.director();
-            Button option = new Button(m.title() + " (" + year + ") · " + director, e -> {
+            String directors = m.directors().isEmpty() ? "unknown director" : String.join(", ", m.directors());
+            Button option = new Button(m.title() + " (" + year + ") · " + directors, e -> {
                 fill(m);
                 dialog.close();
             });
@@ -249,7 +249,7 @@ public class AddMovieView extends MainLayout implements BeforeEnterObserver {
         posterPath = m.posterPath();
         titleField.setValue(m.title());
         setInteger(releaseYearField, m.releaseYear());
-        directorField.setValue(textOrEmpty(m.director()));
+        directorField.setValue(String.join(", ", m.directors()));
         setInteger(runtimeField, m.runtimeMinutes());
         genresField.setValue(String.join(", ", m.genres()));
         updatePoster(m.title(), m.posterPath());
