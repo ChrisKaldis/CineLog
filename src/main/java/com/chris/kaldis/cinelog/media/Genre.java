@@ -3,6 +3,9 @@ package com.chris.kaldis.cinelog.media;
 import jakarta.persistence.*;
 import lombok.*;
 
+import java.util.Set;
+import java.util.stream.Collectors;
+
 @NoArgsConstructor
 @Getter
 @Setter
@@ -22,6 +25,11 @@ public class Genre {
 
     public Genre(String name) {
         this.name = name;
+    }
+
+    /** Sorted, comma-separated names for display in forms and grids. */
+    public static String displayNames(Set<Genre> genres) {
+        return genres.stream().map(Genre::getName).sorted().collect(Collectors.joining(", "));
     }
 
 }

@@ -17,7 +17,6 @@ import com.vaadin.flow.router.PageTitle;
 import com.vaadin.flow.router.Route;
 
 import java.time.LocalDate;
-import java.util.stream.Collectors;
 
 @Route("")
 @PageTitle("CineLog - Movies")
@@ -62,10 +61,7 @@ public class MoviesView extends MainLayout {
         grid.addColumn(v -> v.getMediaItem().getReleaseYear()).setHeader("Year").setAutoWidth(true);
         grid.addColumn(v -> v.getMediaItem().getDirector()).setHeader("Director").setAutoWidth(true);
         grid.addColumn(v -> v.getMediaItem().getRuntimeMinutes()).setHeader("Minutes").setAutoWidth(true);
-        grid.addColumn(v -> v.getMediaItem().getGenres().stream()
-                        .map(Genre::getName)
-                        .sorted()
-                        .collect(Collectors.joining(", ")))
+        grid.addColumn(v -> Genre.displayNames(v.getMediaItem().getGenres()))
                 .setHeader("Genres").setAutoWidth(true);
         grid.addColumn(v -> v.isInCinema() ? "Yes" : "No").setHeader("Cinema").setAutoWidth(true);
         grid.addColumn(Viewing::getComments).setHeader("Comments").setFlexGrow(1);

@@ -1,5 +1,6 @@
 package com.chris.kaldis.cinelog.web;
 
+import com.chris.kaldis.cinelog.media.Genre;
 import com.chris.kaldis.cinelog.media.LogViewing;
 import com.chris.kaldis.cinelog.media.MediaItem;
 import com.chris.kaldis.cinelog.media.MediaService;
@@ -27,7 +28,6 @@ import com.vaadin.flow.router.BeforeEnterObserver;
 import com.vaadin.flow.router.PageTitle;
 import com.vaadin.flow.router.Route;
 import com.vaadin.flow.router.RouteAlias;
-import org.jspecify.annotations.NonNull;
 import org.springframework.web.client.RestClientException;
 
 import java.time.LocalDate;
@@ -41,6 +41,7 @@ import java.util.stream.Collectors;
 @PageTitle("CineLog - Add movie")
 public class AddMovieView extends MainLayout implements BeforeEnterObserver {
 
+    // Transparent 1x1 gif so the preview always has a valid src before a poster is chosen.
     private static final String BLANK_POSTER =
             "data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7";
 
@@ -128,10 +129,7 @@ public class AddMovieView extends MainLayout implements BeforeEnterObserver {
         setInteger(releaseYearField, item.getReleaseYear());
         directorField.setValue(textOrEmpty(item.getDirector()));
         setInteger(runtimeField, item.getRuntimeMinutes());
-        genresField.setValue(item.getGenres().stream()
-                .map(genre -> genre.getName())
-                .sorted()
-                .collect(Collectors.joining(", ")));
+        genresField.setValue(Genre.displayNames(item.getGenres()));
         watchedOnField.setValue(viewing.getWatchedOn());
         inCinemaField.setValue(viewing.isInCinema());
         commentsField.setValue(textOrEmpty(viewing.getComments()));
@@ -231,7 +229,7 @@ public class AddMovieView extends MainLayout implements BeforeEnterObserver {
         dialog.open();
     }
 
-    private @NonNull VerticalLayout createOptions(List<MovieLookup> matches, Dialog dialog) {
+    private VerticalLayout createOptions(List<MovieLookup> matches, Dialog dialog) {
         VerticalLayout options = new VerticalLayout();
         for (MovieLookup m : matches) {
             String year = m.releaseYear() == null ? "unknown year" : String.valueOf(m.releaseYear());
