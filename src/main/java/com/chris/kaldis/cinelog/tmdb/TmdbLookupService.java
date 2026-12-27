@@ -2,7 +2,6 @@ package com.chris.kaldis.cinelog.tmdb;
 
 import org.springframework.stereotype.Service;
 
-import java.util.Collections;
 import java.util.List;
 import java.util.Objects;
 import java.util.Set;
@@ -17,6 +16,7 @@ public class TmdbLookupService {
         this.client = client;
     }
 
+    /** Up to {@code limit} matches; each match costs one extra details request. */
     public List<MovieLookup> findMatches(String title, Integer year, int limit) {
         return client.searchMovies(title, year).stream()
                 .limit(limit)
@@ -27,25 +27,35 @@ public class TmdbLookupService {
     }
 
     private MovieLookup toLookup(TmdbClient.MovieDetails d) {
-        Integer year = null;
-        if (d.releaseDate() != null && d.releaseDate().length() >= 4) {
-            year = Integer.parseInt(d.releaseDate().substring(0, 4));
-        }
+        return new MovieLookup(d.id(), d.title(), parseYear(d.releaseDate()), findDirector(d.credits()),
+                d.runtime(), parseGenres(d.genres()), d.posterPath());
+    }
 
-        String director = null;
-        if (d.credits() != null && d.credits().crew() != null) {
-            director = d.credits().crew().stream()
-                    .filter(c -> "Director".equals(c.job()))
-                    .map(TmdbClient.CrewMember::name)
-                    .findFirst()
-                    .orElse(null);
+    private Integer parseYear(String releaseDate) {
+        if (releaseDate == null || releaseDate.length() < 4) {
+            return null;
         }
+        return Integer.parseInt(releaseDate.substring(0, 4));
+    }
 
-        Set<String> genres = d.genres() == null ? Collections.emptySet() : d.genres().stream()
+    private String findDirector(TmdbClient.Credits credits) {
+        if (credits == null || credits.crew() == null) {
+            return null;
+        }
+        return credits.crew().stream()
+                .filter(c -> "Director".equals(c.job()))
+                .map(TmdbClient.CrewMember::name)
+                .findFirst()
+                .orElse(null);
+    }
+
+    private Set<String> parseGenres(List<TmdbClient.Genre> genres) {
+        if (genres == null) {
+            return Set.of();
+        }
+        return genres.stream()
                 .map(TmdbClient.Genre::name)
                 .filter(Objects::nonNull)
                 .collect(Collectors.toSet());
-
-        return new MovieLookup(d.id(), d.title(), year, director, d.runtime(), genres, d.posterPath());
     }
 }

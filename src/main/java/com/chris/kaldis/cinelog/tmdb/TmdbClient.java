@@ -42,6 +42,7 @@ public class TmdbClient {
                 .body(MovieDetails.class);
     }
 
+    // Jackson mapping records for TMDB responses, kept next to the client that uses them.
     @JsonIgnoreProperties(ignoreUnknown = true)
     public record SearchResponse(List<SearchResult> results) {}
 
