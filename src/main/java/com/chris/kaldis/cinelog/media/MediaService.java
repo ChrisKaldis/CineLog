@@ -104,7 +104,12 @@ public class MediaService {
             return mediaItems.findByTmdbId(input.tmdbId());
         }
         if (input.releaseYear() == null) {
-            return Optional.empty();
+            // No release year: reuse the existing item only when the title matches exactly one
+            // movie, otherwise we risk attaching the viewing to the wrong film.
+            List<MediaItem> matches = mediaItems.findByTitleIgnoreCase(input.title());
+            return matches.size() == 1
+                    ? Optional.of(matches.get(0))
+                    : Optional.empty();
         }
         return mediaItems.findByTitleIgnoreCaseAndReleaseYear(input.title(), input.releaseYear());
     }
