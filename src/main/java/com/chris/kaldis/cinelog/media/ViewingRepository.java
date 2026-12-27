@@ -9,10 +9,7 @@ import java.util.Optional;
 
 public interface ViewingRepository extends JpaRepository<Viewing, Long> {
 
-    @Override
-    @EntityGraph(attributePaths = {"mediaItem", "mediaItem.genres"})
-    Optional<Viewing> findById(Long id);
-
+    // Fetches media item and genres in the same query to avoid N+1 lazy loads in the UI.
     @EntityGraph(attributePaths = {"mediaItem", "mediaItem.genres"})
     Optional<Viewing> findWithDetailsById(Long id);
 

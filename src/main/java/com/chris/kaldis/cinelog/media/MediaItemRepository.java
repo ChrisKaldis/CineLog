@@ -11,7 +11,5 @@ public interface MediaItemRepository extends JpaRepository<MediaItem, Long> {
 
     List<MediaItem> findByTitleIgnoreCase(String title);
 
-    boolean existsByTmdbId(Integer tmdbId);
-
     Optional<MediaItem> findByTmdbId(Integer tmdbId);
 }
