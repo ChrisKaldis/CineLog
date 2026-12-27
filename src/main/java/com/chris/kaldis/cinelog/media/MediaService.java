@@ -31,7 +31,8 @@ public class MediaService {
 
     @Transactional(readOnly = true)
     public Viewing getViewing(Long id) {
-        return requireViewing(id);
+        return viewings.findWithDetailsById(id)
+                .orElseThrow(() -> new IllegalArgumentException("Viewing not found"));
     }
 
     @Transactional
@@ -56,23 +57,18 @@ public class MediaService {
 
     @Transactional
     public Viewing updateViewing(Long id, LogViewing input) {
-        Viewing viewing = requireViewing(id);
+        Viewing viewing = getViewing(id);
         MediaItem item = viewing.getMediaItem();
 
         if (input.tmdbId() != null) {
-            mediaItems.findByTmdbId(input.tmdbId())
-                    .filter(other -> !other.getId().equals(item.getId()))
-                    .ifPresent(other -> {
-                        throw new IllegalArgumentException("This TMDB movie is already logged");
-                    });
+            Optional<MediaItem> sameTmdb = mediaItems.findByTmdbId(input.tmdbId());
+            if (sameTmdb.isPresent() && !sameTmdb.get().getId().equals(item.getId())) {
+                throw new IllegalArgumentException("This TMDB movie is already logged");
+            }
         }
 
         item.setTitle(input.title());
-        item.setDirector(input.director());
-        item.setReleaseYear(input.releaseYear());
-        item.setRuntimeMinutes(input.runtimeMinutes());
-        item.setTmdbId(input.tmdbId());
-        item.setPosterPath(input.posterPath());
+        applyDetails(item, input);
 
         item.getGenres().clear();
         item.getGenres().addAll(resolveGenres(input.genres()));
@@ -85,17 +81,13 @@ public class MediaService {
 
     @Transactional
     public void deleteViewing(Long id) {
-        Viewing viewing = requireViewing(id);
+        Viewing viewing = getViewing(id);
         MediaItem item = viewing.getMediaItem();
         viewings.delete(viewing);
+        // Drop the media item once its last viewing is gone, so orphan movies don't pile up.
         if (!viewings.existsByMediaItemId(item.getId())) {
             mediaItems.delete(item);
         }
-    }
-
-    private Viewing requireViewing(Long id) {
-        return viewings.findWithDetailsById(id)
-            .orElseThrow(() -> new IllegalArgumentException("Viewing not found"));
     }
 
     private Set<Genre> resolveGenres(Set<String> names) {
@@ -120,11 +112,16 @@ public class MediaService {
     private MediaItem newMovie(LogViewing input) {
         MediaItem item = new MediaItem(input.title());
         item.setMediaType(MediaType.MOVIE);
+        applyDetails(item, input);
+        return item;
+    }
+
+    // Single place that maps LogViewing fields onto a media item.
+    private void applyDetails(MediaItem item, LogViewing input) {
         item.setDirector(input.director());
         item.setReleaseYear(input.releaseYear());
         item.setRuntimeMinutes(input.runtimeMinutes());
         item.setTmdbId(input.tmdbId());
         item.setPosterPath(input.posterPath());
-        return item;
     }
 }
