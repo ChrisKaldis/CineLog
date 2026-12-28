@@ -10,8 +10,8 @@ services:
       DB_HOST: postgres
       DB_PORT: "5432"
       POSTGRES_DB: ${POSTGRES_DB:?Set POSTGRES_DB in .env}
-      POSTGRES_USER: ${POSTGRES_USER:?Set POSTGRES_USER in .env}
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
+      CINELOG_APP_PASSWORD: ${CINELOG_APP_PASSWORD:?Set CINELOG_APP_PASSWORD in .env}
+      CINELOG_MIGRATOR_PASSWORD: ${CINELOG_MIGRATOR_PASSWORD:?Set CINELOG_MIGRATOR_PASSWORD in .env}
       TMDB_ACCESS_TOKEN: ${TMDB_ACCESS_TOKEN:?Set TMDB_ACCESS_TOKEN in .env}
       VAADIN_LAUNCH_BROWSER: "false"
     ports:
@@ -23,14 +23,18 @@ services:
     restart: unless-stopped
     environment:
       POSTGRES_DB: ${POSTGRES_DB:?Set POSTGRES_DB in .env}
-      POSTGRES_USER: ${POSTGRES_USER:?Set POSTGRES_USER in .env}
+      POSTGRES_USER: postgres
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
+      CINELOG_APP_PASSWORD: ${CINELOG_APP_PASSWORD:?Set CINELOG_APP_PASSWORD in .env}
+      CINELOG_MIGRATOR_PASSWORD: ${CINELOG_MIGRATOR_PASSWORD:?Set CINELOG_MIGRATOR_PASSWORD in .env}
+      LEGACY_POSTGRES_USER: ""
     ports:
       - "127.0.0.1:${POSTGRES_PORT:-5432}:5432"
     volumes:
       - cinelog-data:/var/lib/postgresql/data
+      - ./docker/postgres/10-provision-roles.sql:/docker-entrypoint-initdb.d/10-provision-roles.sql:ro
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U \"$${POSTGRES_USER}\" -d \"$${POSTGRES_DB}\""]
+      test: ["CMD-SHELL", "pg_isready -U postgres -d \"$${POSTGRES_DB}\""]
       interval: 5s
       timeout: 5s
       retries: 10

@@ -1,5 +1,8 @@
 spring:
   datasource:
     url: jdbc:postgresql://${DB_HOST:localhost}:${DB_PORT:5432}/${POSTGRES_DB:cinelog}
-    username: ${POSTGRES_USER:cinelog}
-    password: ${POSTGRES_PASSWORD:}
+    username: cinelog_app
+    password: ${CINELOG_APP_PASSWORD:}
+  flyway:
+    user: cinelog_migrator
+    password: ${CINELOG_MIGRATOR_PASSWORD:}
