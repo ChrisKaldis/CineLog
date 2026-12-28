@@ -40,6 +40,22 @@ set +a
 
 Alternatively, run both app and database in Docker with `docker compose up --build`.
 
+## Run tests
+
+The test suite uses the PostgreSQL database from `docker compose`; it does not start an embedded database or a Testcontainers instance.
+
+Start the database and load the same local environment variables used by Compose:
+
+```sh
+docker compose up -d postgres
+set -a
+. ./.env
+set +a
+./mvnw test
+```
+
+The tests cover the Spring application context, media-service behavior, PostgreSQL-backed persistence, and TMDB lookup mapping. Integration tests run in transactions and roll back their database changes.
+
 ## Configuration files
 
 - `.env` contains machine-specific database credentials and ports; never commit it or share it publicly.
