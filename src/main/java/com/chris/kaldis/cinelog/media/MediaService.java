@@ -184,25 +184,25 @@ public class MediaService {
 
     // Single place that maps movie metadata onto a media item.
     private void applyDetails(MediaItem item, MediaItemInput input) {
-        item.getDirectors().addAll(resolvePeople(input.director()));
+        item.getDirectors().addAll(resolvePeople(input.directors()));
         item.setReleaseYear(input.releaseYear());
         item.setRuntimeMinutes(input.runtimeMinutes());
         item.setTmdbId(input.tmdbId());
         item.setPosterPath(input.posterPath());
     }
 
-    private Set<Person> resolvePeople(String text) {
+    private Set<Person> resolvePeople(List<String> names) {
         Set<Person> resolved = new HashSet<>();
-        if (text == null || text.isBlank()) {
+        if (names == null) {
             return resolved;
         }
-        for (String raw : text.split(",")) {
-            String name = raw.trim();
-            if (name.isEmpty()) {
+        for (String name : names) {
+            if (name == null || name.isBlank()) {
                 continue;
             }
-            resolved.add(people.findByNameIgnoreCase(name)
-                    .orElseGet(() -> people.save(new Person(name))));
+            String trimmedName = name.trim();
+            resolved.add(people.findByNameIgnoreCase(trimmedName)
+                    .orElseGet(() -> people.save(new Person(trimmedName))));
         }
         return resolved;
     }

@@ -33,7 +33,7 @@ class MediaServiceTests {
     @Test
     void logViewingCreatesMovieViewingGenresAndDirectors() {
         LogViewing input = new LogViewing(
-                "Test Movie", 2024, "Alice, Bob", 123,
+                "Test Movie", 2024, List.of("Alice", "Bob"), 123,
                 Set.of("Drama"), LocalDate.of(2024, 4, 5), true, "Great", 42, "/poster.jpg");
 
         when(mediaItems.findByTmdbId(42)).thenReturn(Optional.empty());
@@ -59,7 +59,7 @@ class MediaServiceTests {
     void logViewingReusesExistingTmdbMovieAndBackfillsPoster() {
         MediaItem existing = new MediaItem("Existing");
         LogViewing input = new LogViewing(
-                "Different title", 2024, null, 100, Set.of(),
+                "Different title", 2024, List.of(), 100, Set.of(),
                 LocalDate.of(2024, 1, 1), false, null, 42, "/poster.jpg");
 
         when(mediaItems.findByTmdbId(42)).thenReturn(Optional.of(existing));
@@ -77,7 +77,7 @@ class MediaServiceTests {
         MediaItem existing = new MediaItem("Existing");
         existing.setId(1L);
         LogViewing input = new LogViewing(
-                "Existing", 2024, null, 100, Set.of(),
+                "Existing", 2024, List.of(), 100, Set.of(),
                 LocalDate.of(2024, 1, 1), false, null, 42, "/poster.jpg");
 
         when(mediaItems.findByTmdbId(42)).thenReturn(Optional.empty());
@@ -129,7 +129,7 @@ class MediaServiceTests {
         MediaItem duplicate = new MediaItem("Duplicate");
         duplicate.setId(2L);
         LogViewing input = new LogViewing(
-                "Updated", 2024, null, 90, Set.of(),
+                "Updated", 2024, List.of(), 90, Set.of(),
                 LocalDate.of(2024, 2, 2), true, null, 99, null);
 
         when(viewings.findWithDetailsById(10L)).thenReturn(Optional.of(viewing));
@@ -148,7 +148,7 @@ class MediaServiceTests {
         viewing.setMediaItem(original);
 
         LogViewing input = new LogViewing(
-                "Updated", 2024, "Director", 90, Set.of("Drama"),
+                "Updated", 2024, List.of("Director"), 90, Set.of("Drama"),
                 LocalDate.of(2024, 2, 2), true, "Updated comments", 99, "/poster.jpg");
 
         when(viewings.findWithDetailsById(10L)).thenReturn(Optional.of(viewing));
@@ -181,7 +181,7 @@ class MediaServiceTests {
         viewing.setId(10L);
         viewing.setMediaItem(original);
         LogViewing input = new LogViewing(
-                "Updated", 2024, null, 90, Set.of(),
+                "Updated", 2024, List.of(), 90, Set.of(),
                 LocalDate.of(2024, 2, 2), true, null, 99, null);
 
         when(viewings.findWithDetailsById(10L)).thenReturn(Optional.of(viewing));

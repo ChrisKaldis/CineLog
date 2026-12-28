@@ -1,11 +1,12 @@
 package com.chris.kaldis.cinelog.media;
 
+import java.util.List;
 import java.util.Set;
 
 public record WishlistMovie(
         String title,
         Integer releaseYear,
-        String director,
+        List<String> directors,
         Integer runtimeMinutes,
         Set<String> genres,
         Integer tmdbId,

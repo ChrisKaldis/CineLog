@@ -105,7 +105,7 @@ public class WishlistView extends MainLayout {
         service.addToWishlist(new WishlistMovie(
                 movie.title(),
                 movie.releaseYear(),
-                String.join(", ", movie.directors()),
+                movie.directors(),
                 movie.runtimeMinutes(),
                 movie.genres(),
                 movie.tmdbId(),

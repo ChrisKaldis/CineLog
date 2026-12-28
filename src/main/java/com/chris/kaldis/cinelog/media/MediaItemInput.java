@@ -1,5 +1,6 @@
 package com.chris.kaldis.cinelog.media;
 
+import java.util.List;
 import java.util.Set;
 
 /** Movie metadata shared by viewing and wishlist inputs. */
@@ -9,7 +10,7 @@ public interface MediaItemInput {
 
     Integer releaseYear();
 
-    String director();
+    List<String> directors();
 
     Integer runtimeMinutes();
 

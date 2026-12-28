@@ -153,7 +153,7 @@ public class AddMovieView extends MainLayout implements BeforeEnterObserver {
         LogViewing input = new LogViewing(
                 title,
                 releaseYearField.getValue(),
-                directorField.getValue(),
+                parseDirectors(directorField.getValue()),
                 runtimeField.getValue(),
                 parseGenres(genresField.getValue()),
                 watchedOnField.getValue(),
@@ -186,6 +186,16 @@ public class AddMovieView extends MainLayout implements BeforeEnterObserver {
                 .map(String::trim)
                 .filter(s -> !s.isEmpty())
                 .collect(Collectors.toSet());
+    }
+
+    private List<String> parseDirectors(String text) {
+        if (text == null || text.isBlank()) {
+            return List.of();
+        }
+        return Arrays.stream(text.split(","))
+                .map(String::trim)
+                .filter(s -> !s.isEmpty())
+                .collect(Collectors.toList());
     }
 
     private void clearForm() {
