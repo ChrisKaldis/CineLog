@@ -93,8 +93,11 @@ public class AddMovieView extends MainLayout implements BeforeEnterObserver {
         HorizontalLayout formRow = new HorizontalLayout(form, posterPreview);
         formRow.setAlignItems(FlexComponent.Alignment.START);
 
+        HorizontalLayout titleRow = new HorizontalLayout(titleField, new FormAction("TMDB", lookup));
+        titleRow.setAlignItems(FlexComponent.Alignment.END);
+
         addContent(heading,
-                new HorizontalLayout(titleField, lookup),
+                titleRow,
                 formRow,
                 save);
     }

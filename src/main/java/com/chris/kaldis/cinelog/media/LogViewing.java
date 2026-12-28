@@ -14,4 +14,4 @@ public record LogViewing(
         String comments,
         Integer tmdbId,
         String posterPath
-) {}
+) implements MediaItemInput {}

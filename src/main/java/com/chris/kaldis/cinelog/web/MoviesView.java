@@ -1,22 +1,17 @@
 package com.chris.kaldis.cinelog.web;
 
-import com.chris.kaldis.cinelog.media.Genre;
 import com.chris.kaldis.cinelog.media.MediaService;
 import com.chris.kaldis.cinelog.media.Viewing;
-import com.chris.kaldis.cinelog.tmdb.TmdbImages;
 import com.vaadin.flow.component.UI;
 import com.vaadin.flow.component.button.Button;
 import com.vaadin.flow.component.confirmdialog.ConfirmDialog;
-import com.vaadin.flow.component.grid.Grid;
-import com.vaadin.flow.component.html.Image;
-import com.vaadin.flow.component.html.Span;
 import com.vaadin.flow.component.notification.Notification;
-import com.vaadin.flow.component.orderedlayout.HorizontalLayout;
 import com.vaadin.flow.component.textfield.IntegerField;
 import com.vaadin.flow.router.PageTitle;
 import com.vaadin.flow.router.Route;
 
 import java.time.LocalDate;
+import java.util.List;
 
 @Route("")
 @PageTitle("CineLog - Movies")
@@ -25,11 +20,12 @@ public class MoviesView extends MainLayout {
     private final MediaService service;
 
     private final IntegerField yearFilter = new IntegerField("Year");
-    private final Grid<Viewing> grid = new Grid<>(Viewing.class, false);
+    private final MoviePosterGrid<Viewing> posters;
 
     public MoviesView(MediaService service) {
         super();
         this.service = service;
+        this.posters = new MoviePosterGrid<>(Viewing::getMediaItem, this::showDetails);
 
         yearFilter.setValue(LocalDate.now().getYear());
         yearFilter.setStepButtonsVisible(true);
@@ -37,45 +33,28 @@ public class MoviesView extends MainLayout {
         yearFilter.setMin(1888);
         yearFilter.setMax(2100);
 
-        configureGrid();
-
         addContent(yearFilter);
-        addAndExpandContent(grid);
+        addAndExpandContent(posters);
 
         refresh();
     }
 
-    private void configureGrid() {
-        grid.addComponentColumn(viewing -> {
-            String url = TmdbImages.posterUrl(viewing.getMediaItem().getPosterPath(), "w154");
-            if (url == null) {
-                return new Span();
-            }
-            Image poster = new Image(url, viewing.getMediaItem().getTitle());
-            poster.setWidth("64px");
-            poster.addClassName("poster-thumb");
-            return poster;
-        }).setHeader("Poster");
-        grid.addColumn(Viewing::getWatchedOn).setHeader("Watched on").setAutoWidth(true);
-        grid.addColumn(v -> v.getMediaItem().getTitle()).setHeader("Title").setAutoWidth(true);
-        grid.addColumn(v -> v.getMediaItem().getReleaseYear()).setHeader("Year").setAutoWidth(true);
-        grid.addColumn(v -> v.getMediaItem().directorNames()).setHeader("Director").setAutoWidth(true);
-        grid.addColumn(v -> v.getMediaItem().getRuntimeMinutes()).setHeader("Minutes").setAutoWidth(true);
-        grid.addColumn(v -> Genre.displayNames(v.getMediaItem().getGenres()))
-                .setHeader("Genres").setAutoWidth(true);
-        grid.addColumn(v -> v.isInCinema() ? "Yes" : "No").setHeader("Cinema").setAutoWidth(true);
-        grid.addColumn(Viewing::getComments).setHeader("Comments").setFlexGrow(1);
-        grid.addComponentColumn(viewing -> {
-            Button edit = new Button("Edit", e -> UI.getCurrent().navigate("edit/" + viewing.getId()));
-            edit.addThemeNames("tertiary");
-            Button delete = new Button("Delete", e -> confirmDelete(viewing));
-            delete.addThemeNames("tertiary", "error");
-            HorizontalLayout actions = new HorizontalLayout(edit, delete);
-            actions.setPadding(false);
-            actions.setSpacing(false);
-            return actions;
-        }).setHeader("Actions").setAutoWidth(true);
-        grid.setSizeFull();
+    private void showDetails(Viewing viewing) {
+        MovieDetailsDialog dialog = new MovieDetailsDialog(viewing.getMediaItem(), viewing);
+
+        Button edit = new Button("Edit", e -> {
+            dialog.close();
+            UI.getCurrent().navigate("edit/" + viewing.getId());
+        });
+        edit.addThemeNames("tertiary");
+        Button delete = new Button("Delete", e -> {
+            dialog.close();
+            confirmDelete(viewing);
+        });
+        delete.addThemeNames("tertiary", "error");
+        Button close = new Button("Close", e -> dialog.close());
+        dialog.getFooter().add(edit, delete, close);
+        dialog.open();
     }
 
     private void confirmDelete(Viewing viewing) {
@@ -97,9 +76,9 @@ public class MoviesView extends MainLayout {
     private void refresh() {
         Integer year = yearFilter.getValue();
         if (year == null) {
-            grid.setItems();
+            posters.setItems(List.of());
             return;
         }
-        grid.setItems(service.viewingsForYear(year));
+        posters.setItems(service.viewingsForYear(year));
     }
 }

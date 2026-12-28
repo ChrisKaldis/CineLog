@@ -33,6 +33,35 @@ public class MediaService {
     }
 
     @Transactional(readOnly = true)
+    public List<MediaItem> wishlist() {
+        return mediaItems.findByWishlistedTrueOrderByTitleAsc();
+    }
+
+    @Transactional
+    public MediaItem addToWishlist(WishlistMovie input) {
+        MediaItem item = findExistingMovie(input)
+                .orElseGet(() -> newMovie(input));
+
+        if (item.getPosterPath() == null && input.posterPath() != null) {
+            item.setPosterPath(input.posterPath());
+        }
+        item.getDirectors().addAll(resolvePeople(input.director()));
+        item.getGenres().addAll(resolveGenres(input.genres()));
+        item.setWishlisted(true);
+        return mediaItems.save(item);
+    }
+
+    @Transactional
+    public void removeFromWishlist(Long id) {
+        MediaItem item = mediaItems.findById(id)
+                .orElseThrow(() -> new IllegalArgumentException("Wishlist movie not found"));
+        item.setWishlisted(false);
+        if (!viewings.existsByMediaItemId(item.getId())) {
+            mediaItems.delete(item);
+        }
+    }
+
+    @Transactional(readOnly = true)
     public Viewing getViewing(Long id) {
         return viewings.findWithDetailsById(id)
                 .orElseThrow(() -> new IllegalArgumentException("Viewing not found"));
@@ -49,6 +78,7 @@ public class MediaService {
         }
 
         item.getGenres().addAll(resolveGenres(input.genres()));
+        item.setWishlisted(false);
 
         Viewing viewing = new Viewing(input.watchedOn(), input.inCinema(), input.comments());
         item.addViewing(viewing);
@@ -75,6 +105,7 @@ public class MediaService {
 
         item.getGenres().clear();
         item.getGenres().addAll(resolveGenres(input.genres()));
+        item.setWishlisted(false);
 
         viewing.setWatchedOn(input.watchedOn());
         viewing.setInCinema(input.inCinema());
@@ -88,7 +119,7 @@ public class MediaService {
         MediaItem item = viewing.getMediaItem();
         viewings.delete(viewing);
         // Drop the media item once its last viewing is gone, so orphan movies don't pile up.
-        if (!viewings.existsByMediaItemId(item.getId())) {
+        if (!viewings.existsByMediaItemId(item.getId()) && !item.isWishlisted()) {
             mediaItems.delete(item);
         }
     }
@@ -102,7 +133,7 @@ public class MediaService {
         return resolved;
     }
 
-    private Optional<MediaItem> findExistingMovie(LogViewing input) {
+    private Optional<MediaItem> findExistingMovie(MediaItemInput input) {
         if (input.tmdbId() != null) {
             return mediaItems.findByTmdbId(input.tmdbId());
         }
@@ -117,15 +148,15 @@ public class MediaService {
         return mediaItems.findByTitleIgnoreCaseAndReleaseYear(input.title(), input.releaseYear());
     }
 
-    private MediaItem newMovie(LogViewing input) {
+    private MediaItem newMovie(MediaItemInput input) {
         MediaItem item = new MediaItem(input.title());
         item.setMediaType(MediaType.MOVIE);
         applyDetails(item, input);
         return item;
     }
 
-    // Single place that maps LogViewing fields onto a media item.
-    private void applyDetails(MediaItem item, LogViewing input) {
+    // Single place that maps movie metadata onto a media item.
+    private void applyDetails(MediaItem item, MediaItemInput input) {
         item.getDirectors().addAll(resolvePeople(input.director()));
         item.setReleaseYear(input.releaseYear());
         item.setRuntimeMinutes(input.runtimeMinutes());

@@ -40,6 +40,9 @@ public class MediaItem {
     @Column(name = "poster_path")
     private String posterPath;
 
+    @Column(nullable = false)
+    private boolean wishlisted = false;
+
     // Set by the database (DEFAULT now()); Hibernate reads it back after insert.
     @Generated(event = EventType.INSERT)
     @Column(name = "created_at", nullable = false, updatable = false, insertable = false)

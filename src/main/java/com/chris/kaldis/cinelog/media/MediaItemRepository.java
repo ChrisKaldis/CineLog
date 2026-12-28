@@ -1,5 +1,6 @@
 package com.chris.kaldis.cinelog.media;
 
+import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
 
 import java.util.List;
@@ -12,4 +13,7 @@ public interface MediaItemRepository extends JpaRepository<MediaItem, Long> {
     List<MediaItem> findByTitleIgnoreCase(String title);
 
     Optional<MediaItem> findByTmdbId(Integer tmdbId);
+
+    @EntityGraph(attributePaths = {"genres", "directors"})
+    List<MediaItem> findByWishlistedTrueOrderByTitleAsc();
 }
