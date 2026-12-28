@@ -1,11 +1,13 @@
 package com.chris.kaldis.cinelog.media;
 
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDate;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 
@@ -42,19 +44,18 @@ public class MediaService {
         MediaItem item = findExistingMovie(input)
                 .orElseGet(() -> newMovie(input));
 
-        if (item.getPosterPath() == null && input.posterPath() != null) {
-            item.setPosterPath(input.posterPath());
-        }
-        item.getDirectors().addAll(resolvePeople(input.director()));
-        item.getGenres().addAll(resolveGenres(input.genres()));
+        replaceMovieDetails(item, input);
         item.setWishlisted(true);
-        return mediaItems.save(item);
+        return saveMovie(item);
     }
 
     @Transactional
     public void removeFromWishlist(Long id) {
         MediaItem item = mediaItems.findById(id)
                 .orElseThrow(() -> new IllegalArgumentException("Wishlist movie not found"));
+        if (!item.isWishlisted()) {
+            throw new IllegalArgumentException("Movie is not in the wishlist");
+        }
         item.setWishlisted(false);
         if (!viewings.existsByMediaItemId(item.getId())) {
             mediaItems.delete(item);
@@ -72,19 +73,14 @@ public class MediaService {
         MediaItem item = findExistingMovie(input)
                 .orElseGet(() -> newMovie(input));
 
-        // Backfill the poster when the movie already exists without one
-        if (item.getPosterPath() == null && input.posterPath() != null) {
-            item.setPosterPath(input.posterPath());
-        }
-
-        item.getGenres().addAll(resolveGenres(input.genres()));
+        replaceMovieDetails(item, input);
         item.setWishlisted(false);
 
         Viewing viewing = new Viewing(input.watchedOn(), input.inCinema(), input.comments());
         item.addViewing(viewing);
 
-        // Cascade saves the viewing when the movie is saved
-        mediaItems.save(item);
+        // Cascade saves the viewing when the movie is saved.
+        saveMovie(item);
         return viewing;
     }
 
@@ -93,24 +89,47 @@ public class MediaService {
         Viewing viewing = getViewing(id);
         MediaItem item = viewing.getMediaItem();
 
-        if (input.tmdbId() != null) {
-            Optional<MediaItem> sameTmdb = mediaItems.findByTmdbId(input.tmdbId());
-            if (sameTmdb.isPresent() && !sameTmdb.get().getId().equals(item.getId())) {
-                throw new IllegalArgumentException("This TMDB movie is already logged");
-            }
+        validateTmdbIdForUpdate(item, input.tmdbId());
+        replaceMovieDetails(item, input);
+        item.setWishlisted(false);
+        updateViewingDetails(viewing, input);
+        saveMovie(item);
+        return viewing;
+    }
+
+    private void validateTmdbIdForUpdate(MediaItem item, Integer tmdbId) {
+        if (tmdbId == null) {
+            return;
         }
 
-        item.setTitle(input.title());
-        applyDetails(item, input);
+        Optional<MediaItem> existing = mediaItems.findByTmdbId(tmdbId);
+        if (existing.isPresent()
+                && !Objects.equals(existing.get().getId(), item.getId())) {
+            throw new IllegalArgumentException("This TMDB movie is already logged");
+        }
+    }
 
+    private void replaceMovieDetails(MediaItem item, MediaItemInput input) {
+        item.getDirectors().clear();
+        applyDetails(item, input);
         item.getGenres().clear();
         item.getGenres().addAll(resolveGenres(input.genres()));
-        item.setWishlisted(false);
+        item.setTitle(input.title());
+    }
 
+    private void updateViewingDetails(Viewing viewing, LogViewing input) {
         viewing.setWatchedOn(input.watchedOn());
         viewing.setInCinema(input.inCinema());
         viewing.setComments(input.comments());
-        return viewing;
+    }
+
+    private MediaItem saveMovie(MediaItem item) {
+        try {
+            return mediaItems.saveAndFlush(item);
+        } catch (DataIntegrityViolationException e) {
+            throw new IllegalArgumentException(
+                    "Unable to save movie because its metadata conflicts with an existing record", e);
+        }
     }
 
     @Transactional
@@ -126,7 +145,13 @@ public class MediaService {
 
     private Set<Genre> resolveGenres(Set<String> names) {
         Set<Genre> resolved = new HashSet<>();
+        if (names == null) {
+            return resolved;
+        }
         for (String name : names) {
+            if (name == null || name.isBlank()) {
+                continue;
+            }
             resolved.add(genres.findByNameIgnoreCase(name)
                     .orElseGet(() -> genres.save(new Genre(name))));
         }
@@ -135,7 +160,10 @@ public class MediaService {
 
     private Optional<MediaItem> findExistingMovie(MediaItemInput input) {
         if (input.tmdbId() != null) {
-            return mediaItems.findByTmdbId(input.tmdbId());
+            Optional<MediaItem> tmdbMatch = mediaItems.findByTmdbId(input.tmdbId());
+            if (tmdbMatch.isPresent()) {
+                return tmdbMatch;
+            }
         }
         if (input.releaseYear() == null) {
             // No release year: reuse the existing item only when the title matches exactly one
@@ -151,7 +179,6 @@ public class MediaService {
     private MediaItem newMovie(MediaItemInput input) {
         MediaItem item = new MediaItem(input.title());
         item.setMediaType(MediaType.MOVIE);
-        applyDetails(item, input);
         return item;
     }
 

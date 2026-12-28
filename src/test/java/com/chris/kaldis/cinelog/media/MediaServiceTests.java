@@ -2,6 +2,7 @@ package com.chris.kaldis.cinelog.media;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.springframework.dao.DataIntegrityViolationException;
 
 import java.time.LocalDate;
 import java.util.List;
@@ -36,7 +37,7 @@ class MediaServiceTests {
                 Set.of("Drama"), LocalDate.of(2024, 4, 5), true, "Great", 42, "/poster.jpg");
 
         when(mediaItems.findByTmdbId(42)).thenReturn(Optional.empty());
-        when(mediaItems.save(any(MediaItem.class))).thenAnswer(invocation -> invocation.getArgument(0));
+        when(mediaItems.saveAndFlush(any(MediaItem.class))).thenAnswer(invocation -> invocation.getArgument(0));
         when(genres.findByNameIgnoreCase("Drama")).thenReturn(Optional.empty());
         when(genres.save(any(Genre.class))).thenAnswer(invocation -> invocation.getArgument(0));
         when(people.findByNameIgnoreCase(anyString())).thenReturn(Optional.empty());
@@ -51,7 +52,7 @@ class MediaServiceTests {
         assertEquals(42, result.getMediaItem().getTmdbId());
         assertEquals(Set.of("Drama"), result.getMediaItem().getGenres().stream()
                 .map(Genre::getName).collect(java.util.stream.Collectors.toSet()));
-        verify(mediaItems).save(result.getMediaItem());
+        verify(mediaItems).saveAndFlush(result.getMediaItem());
     }
 
     @Test
@@ -62,13 +63,33 @@ class MediaServiceTests {
                 LocalDate.of(2024, 1, 1), false, null, 42, "/poster.jpg");
 
         when(mediaItems.findByTmdbId(42)).thenReturn(Optional.of(existing));
-        when(mediaItems.save(existing)).thenReturn(existing);
+        when(mediaItems.saveAndFlush(existing)).thenReturn(existing);
 
         Viewing result = service.logViewing(input);
 
         assertSame(existing, result.getMediaItem());
         assertEquals("/poster.jpg", existing.getPosterPath());
         verify(mediaItems, never()).findByTitleIgnoreCaseAndReleaseYear(anyString(), anyInt());
+    }
+
+    @Test
+    void logViewingFallsBackToTitleAndYearWhenTmdbIdIsUnknown() {
+        MediaItem existing = new MediaItem("Existing");
+        existing.setId(1L);
+        LogViewing input = new LogViewing(
+                "Existing", 2024, null, 100, Set.of(),
+                LocalDate.of(2024, 1, 1), false, null, 42, "/poster.jpg");
+
+        when(mediaItems.findByTmdbId(42)).thenReturn(Optional.empty());
+        when(mediaItems.findByTitleIgnoreCaseAndReleaseYear("Existing", 2024))
+                .thenReturn(Optional.of(existing));
+        when(mediaItems.saveAndFlush(existing)).thenReturn(existing);
+
+        Viewing result = service.logViewing(input);
+
+        assertSame(existing, result.getMediaItem());
+        assertEquals(42, existing.getTmdbId());
+        assertEquals("/poster.jpg", existing.getPosterPath());
     }
 
     @Test
@@ -83,6 +104,18 @@ class MediaServiceTests {
 
         assertFalse(item.isWishlisted());
         verify(mediaItems).delete(item);
+    }
+
+    @Test
+    void removeFromWishlistRejectsMovieThatIsNotWishlisted() {
+        MediaItem item = new MediaItem("Logged movie");
+        item.setId(8L);
+        item.setWishlisted(false);
+        when(mediaItems.findById(8L)).thenReturn(Optional.of(item));
+
+        assertThrows(IllegalArgumentException.class, () -> service.removeFromWishlist(8L));
+        verify(viewings, never()).existsByMediaItemId(any());
+        verify(mediaItems, never()).delete(any(MediaItem.class));
     }
 
     @Test
@@ -103,6 +136,63 @@ class MediaServiceTests {
         when(mediaItems.findByTmdbId(99)).thenReturn(Optional.of(duplicate));
 
         assertThrows(IllegalArgumentException.class, () -> service.updateViewing(10L, input));
+    }
+
+    @Test
+    void updateViewingUpdatesMovieAndViewingDetails() {
+        MediaItem original = new MediaItem("Original");
+        original.setId(1L);
+        original.setTmdbId(99);
+        Viewing viewing = new Viewing(LocalDate.of(2024, 1, 1), false, null);
+        viewing.setId(10L);
+        viewing.setMediaItem(original);
+
+        LogViewing input = new LogViewing(
+                "Updated", 2024, "Director", 90, Set.of("Drama"),
+                LocalDate.of(2024, 2, 2), true, "Updated comments", 99, "/poster.jpg");
+
+        when(viewings.findWithDetailsById(10L)).thenReturn(Optional.of(viewing));
+        when(mediaItems.findByTmdbId(99)).thenReturn(Optional.of(original));
+        when(genres.findByNameIgnoreCase("Drama")).thenReturn(Optional.empty());
+        when(genres.save(any(Genre.class))).thenAnswer(invocation -> invocation.getArgument(0));
+        when(people.findByNameIgnoreCase("Director")).thenReturn(Optional.empty());
+        when(people.save(any(Person.class))).thenAnswer(invocation -> invocation.getArgument(0));
+
+        Viewing result = service.updateViewing(10L, input);
+
+        assertSame(viewing, result);
+        assertEquals("Updated", original.getTitle());
+        assertEquals(2024, original.getReleaseYear());
+        assertEquals(90, original.getRuntimeMinutes());
+        assertEquals(99, original.getTmdbId());
+        assertEquals("/poster.jpg", original.getPosterPath());
+        assertFalse(original.isWishlisted());
+        assertEquals(LocalDate.of(2024, 2, 2), viewing.getWatchedOn());
+        assertTrue(viewing.isInCinema());
+        assertEquals("Updated comments", viewing.getComments());
+        verify(mediaItems).saveAndFlush(original);
+    }
+
+    @Test
+    void updateViewingTranslatesDatabaseTmdbUniquenessFailure() {
+        MediaItem original = new MediaItem("Original");
+        original.setId(1L);
+        Viewing viewing = new Viewing(LocalDate.of(2024, 1, 1), false, null);
+        viewing.setId(10L);
+        viewing.setMediaItem(original);
+        LogViewing input = new LogViewing(
+                "Updated", 2024, null, 90, Set.of(),
+                LocalDate.of(2024, 2, 2), true, null, 99, null);
+
+        when(viewings.findWithDetailsById(10L)).thenReturn(Optional.of(viewing));
+        when(mediaItems.findByTmdbId(99)).thenReturn(Optional.empty());
+        when(mediaItems.saveAndFlush(original))
+                .thenThrow(new DataIntegrityViolationException("unique tmdb_id"));
+
+        IllegalArgumentException exception =
+                assertThrows(IllegalArgumentException.class, () -> service.updateViewing(10L, input));
+
+        assertTrue(exception.getMessage().contains("conflicts"));
     }
 
     @Test
