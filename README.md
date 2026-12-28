@@ -69,6 +69,11 @@ If you cannot run the Compose command, connect your IDE directly to the existing
 
 This IDE script performs the same in-place role, ownership, and permission updates as the Compose provisioning script. The existing superuser must have permission to create roles and alter database objects.
 
+## Database backups
+
+Create and restore PostgreSQL backups using the scripts and safety guidance in
+[Database backups and restoration](docs/database-backup.md).
+
 ## Run locally during development
 
 Create and configure `.env` as above. To run the app from the laptop while PostgreSQL runs in Docker:
