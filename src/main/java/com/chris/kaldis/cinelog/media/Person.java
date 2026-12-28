@@ -17,7 +17,7 @@ public class Person {
     private Long id;
 
     @EqualsAndHashCode.Include
-    @Column(nullable = false, unique = true)
+    @Column(nullable = false)
     private String name;
 
     @Column(name = "tmdb_person_id", unique = true)

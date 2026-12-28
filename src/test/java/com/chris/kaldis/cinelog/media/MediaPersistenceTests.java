@@ -3,11 +3,13 @@ package com.chris.kaldis.cinelog.media;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDate;
 import java.util.List;
+import java.util.Locale;
 import java.util.Set;
 import java.util.UUID;
 
@@ -26,6 +28,12 @@ class MediaPersistenceTests {
 
     @Autowired
     private ViewingRepository viewings;
+
+    @Autowired
+    private PersonRepository people;
+
+    @Autowired
+    private GenreRepository genres;
 
     @Test
     void logsViewingAndPersistsItThroughTheService() {
@@ -57,5 +65,23 @@ class MediaPersistenceTests {
 
         assertEquals(wished.getId(), viewing.getMediaItem().getId());
         assertFalse(viewing.getMediaItem().isWishlisted());
+    }
+
+    @Test
+    void personNamesAreUniqueRegardlessOfCase() {
+        String name = "Case Person " + UUID.randomUUID();
+        people.saveAndFlush(new Person(name));
+
+        assertThrows(DataIntegrityViolationException.class,
+                () -> people.saveAndFlush(new Person(name.toUpperCase(Locale.ROOT))));
+    }
+
+    @Test
+    void genreNamesAreUniqueRegardlessOfCase() {
+        String name = "Case Genre " + UUID.randomUUID();
+        genres.saveAndFlush(new Genre(name));
+
+        assertThrows(DataIntegrityViolationException.class,
+                () -> genres.saveAndFlush(new Genre(name.toUpperCase(Locale.ROOT))));
     }
 }

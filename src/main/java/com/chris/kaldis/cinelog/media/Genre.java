@@ -20,7 +20,7 @@ public class Genre {
     private Long id;
 
     @EqualsAndHashCode.Include
-    @Column(nullable = false, unique = true, length = 63)
+    @Column(nullable = false, length = 63)
     private String name;
 
     public Genre(String name) {
