@@ -68,6 +68,45 @@ class MediaPersistenceTests {
     }
 
     @Test
+    void ambiguousWishlistDoesNotCreateOrChangeDatabaseRecords() {
+        String title = "Ambiguous Wishlist " + UUID.randomUUID();
+        MediaItem first = manualMovie(title, 2024);
+        MediaItem second = manualMovie(title, 2024);
+        mediaItems.saveAllAndFlush(List.of(first, second));
+        long movieCount = mediaItems.count();
+        long viewingCount = viewings.count();
+
+        assertThrows(AmbiguousMovieMatchException.class,
+                () -> mediaService.addToWishlist(new WishlistMovie(
+                        title, 2024, List.of(), null, Set.of(), null, null)));
+
+        assertEquals(movieCount, mediaItems.count());
+        assertEquals(viewingCount, viewings.count());
+        assertFalse(mediaItems.findById(first.getId()).orElseThrow().isWishlisted());
+        assertFalse(mediaItems.findById(second.getId()).orElseThrow().isWishlisted());
+    }
+
+    @Test
+    void ambiguousViewingDoesNotCreateMovieOrViewingRecords() {
+        String title = "Ambiguous Viewing " + UUID.randomUUID();
+        MediaItem first = manualMovie(title, 2024);
+        MediaItem second = manualMovie(title, 2024);
+        mediaItems.saveAllAndFlush(List.of(first, second));
+        long movieCount = mediaItems.count();
+        long viewingCount = viewings.count();
+
+        assertThrows(AmbiguousMovieMatchException.class,
+                () -> mediaService.logViewing(new LogViewing(
+                        title, 2024, List.of(), null, Set.of(),
+                        LocalDate.of(2024, 8, 1), false, null, null, null)));
+
+        assertEquals(movieCount, mediaItems.count());
+        assertEquals(viewingCount, viewings.count());
+        assertTrue(first.getViewings().isEmpty());
+        assertTrue(second.getViewings().isEmpty());
+    }
+
+    @Test
     void personNamesAreUniqueRegardlessOfCase() {
         String name = "Case Person " + UUID.randomUUID();
         people.saveAndFlush(new Person(name));
@@ -83,5 +122,11 @@ class MediaPersistenceTests {
 
         assertThrows(DataIntegrityViolationException.class,
                 () -> genres.saveAndFlush(new Genre(name.toUpperCase(Locale.ROOT))));
+    }
+
+    private MediaItem manualMovie(String title, int releaseYear) {
+        MediaItem movie = new MediaItem(title);
+        movie.setReleaseYear(releaseYear);
+        return movie;
     }
 }

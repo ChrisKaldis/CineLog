@@ -8,8 +8,10 @@ import java.util.Optional;
 
 public interface MediaItemRepository extends JpaRepository<MediaItem, Long> {
 
-    Optional<MediaItem> findByTitleIgnoreCaseAndReleaseYear(String title, Integer releaseYear);
+    @EntityGraph(attributePaths = {"directors"})
+    List<MediaItem> findByTitleIgnoreCaseAndReleaseYear(String title, Integer releaseYear);
 
+    @EntityGraph(attributePaths = {"directors"})
     List<MediaItem> findByTitleIgnoreCase(String title);
 
     Optional<MediaItem> findByTmdbId(Integer tmdbId);

@@ -1,6 +1,7 @@
 package com.chris.kaldis.cinelog.web;
 
 import com.chris.kaldis.cinelog.media.Genre;
+import com.chris.kaldis.cinelog.media.AmbiguousMovieMatchException;
 import com.chris.kaldis.cinelog.media.LogViewing;
 import com.chris.kaldis.cinelog.media.MediaItem;
 import com.chris.kaldis.cinelog.media.MediaService;
@@ -163,9 +164,7 @@ public class AddMovieView extends MainLayout implements BeforeEnterObserver {
                 posterPath);
 
         if (viewingId == null) {
-            service.logViewing(input);
-            Notification.show("Saved");
-            clearForm();
+            logViewing(input);
             return;
         }
 
@@ -175,6 +174,34 @@ public class AddMovieView extends MainLayout implements BeforeEnterObserver {
             UI.getCurrent().navigate(MoviesView.class);
         } catch (IllegalArgumentException e) {
             Notification.show(e.getMessage() != null ? e.getMessage() : "Unable to update viewing");
+        }
+    }
+
+    private void logViewing(LogViewing input) {
+        try {
+            finishLogging(input, null, false);
+        } catch (AmbiguousMovieMatchException e) {
+            MovieMatchDialog dialog = new MovieMatchDialog(
+                    e.getCandidates(),
+                    movie -> finishLogging(input, movie.getId(), false),
+                    () -> finishLogging(input, null, true));
+            dialog.open();
+        }
+    }
+
+    private void finishLogging(LogViewing input, Long selectedMovieId, boolean createSeparate) {
+        try {
+            if (createSeparate) {
+                service.logViewingAsNew(input);
+            } else if (selectedMovieId != null) {
+                service.logViewing(input, selectedMovieId);
+            } else {
+                service.logViewing(input);
+            }
+            Notification.show("Saved");
+            clearForm();
+        } catch (IllegalArgumentException e) {
+            Notification.show(e.getMessage() != null ? e.getMessage() : "Unable to save viewing");
         }
     }
 

@@ -82,7 +82,7 @@ class MediaServiceTests {
 
         when(mediaItems.findByTmdbId(42)).thenReturn(Optional.empty());
         when(mediaItems.findByTitleIgnoreCaseAndReleaseYear("Existing", 2024))
-                .thenReturn(Optional.of(existing));
+                .thenReturn(List.of(existing));
         when(mediaItems.saveAndFlush(existing)).thenReturn(existing);
 
         Viewing result = service.logViewing(input);
@@ -90,6 +90,197 @@ class MediaServiceTests {
         assertSame(existing, result.getMediaItem());
         assertEquals(42, existing.getTmdbId());
         assertEquals("/poster.jpg", existing.getPosterPath());
+    }
+
+    @Test
+    void reportsNoExistingMatch() {
+        MovieMatchResult result = service.matchMovie(wishlistMovie("Missing", 2024, null));
+
+        assertInstanceOf(MovieMatchResult.NotFound.class, result);
+    }
+
+    @Test
+    void reportsExactlyOneTitleAndYearMatch() {
+        MediaItem existing = new MediaItem("Existing");
+        existing.setReleaseYear(2024);
+        when(mediaItems.findByTitleIgnoreCaseAndReleaseYear("Existing", 2024))
+                .thenReturn(List.of(existing));
+
+        MovieMatchResult result = service.matchMovie(wishlistMovie("Existing", 2024, null));
+
+        assertInstanceOf(MovieMatchResult.Found.class, result);
+        assertSame(existing, ((MovieMatchResult.Found) result).movie());
+    }
+
+    @Test
+    void reportsMultipleTitleAndYearMatchesAsAmbiguous() {
+        List<MediaItem> candidates = List.of(new MediaItem("Same"), new MediaItem("Same"));
+        when(mediaItems.findByTitleIgnoreCaseAndReleaseYear("Same", 2024)).thenReturn(candidates);
+
+        MovieMatchResult result = service.matchMovie(wishlistMovie("Same", 2024, null));
+
+        assertInstanceOf(MovieMatchResult.Ambiguous.class, result);
+        assertEquals(candidates, ((MovieMatchResult.Ambiguous) result).candidates());
+    }
+
+    @Test
+    void reusesOneTitleMatchWhenReleaseYearIsUnavailable() {
+        MediaItem existing = new MediaItem("Existing");
+        when(mediaItems.findByTitleIgnoreCase("Existing")).thenReturn(List.of(existing));
+
+        MovieMatchResult result = service.matchMovie(wishlistMovie("Existing", null, null));
+
+        assertInstanceOf(MovieMatchResult.Found.class, result);
+        assertSame(existing, ((MovieMatchResult.Found) result).movie());
+    }
+
+    @Test
+    void reportsMultipleTitleMatchesWithoutReleaseYearAsAmbiguous() {
+        List<MediaItem> candidates = List.of(new MediaItem("Same"), new MediaItem("Same"));
+        when(mediaItems.findByTitleIgnoreCase("Same")).thenReturn(candidates);
+
+        MovieMatchResult result = service.matchMovie(wishlistMovie("Same", null, null));
+
+        assertInstanceOf(MovieMatchResult.Ambiguous.class, result);
+        assertEquals(candidates, ((MovieMatchResult.Ambiguous) result).candidates());
+    }
+
+    @Test
+    void exactTmdbIdMatchTakesPrecedenceOverTitle() {
+        MediaItem tmdbMatch = new MediaItem("TMDB movie");
+        when(mediaItems.findByTmdbId(42)).thenReturn(Optional.of(tmdbMatch));
+
+        MovieMatchResult result = service.matchMovie(wishlistMovie("Different title", 1900, 42));
+
+        assertInstanceOf(MovieMatchResult.Found.class, result);
+        assertSame(tmdbMatch, ((MovieMatchResult.Found) result).movie());
+        verify(mediaItems, never()).findByTitleIgnoreCaseAndReleaseYear(anyString(), anyInt());
+    }
+
+    @Test
+    void unknownTmdbIdCanBackfillAnExistingManualEntry() {
+        MediaItem manual = new MediaItem("Manual");
+        manual.setId(5L);
+        when(mediaItems.findByTmdbId(42)).thenReturn(Optional.empty());
+        when(mediaItems.findByTitleIgnoreCaseAndReleaseYear("Manual", 2024))
+                .thenReturn(List.of(manual));
+        when(mediaItems.saveAndFlush(manual)).thenReturn(manual);
+
+        MediaItem result = service.addToWishlist(wishlistMovie("Manual", 2024, 42));
+
+        assertSame(manual, result);
+        assertEquals(42, manual.getTmdbId());
+    }
+
+    @Test
+    void conflictingTmdbIdDoesNotReuseOrOverwriteExistingMovie() {
+        MediaItem existing = new MediaItem("Same title");
+        existing.setId(1L);
+        existing.setTmdbId(10);
+        when(mediaItems.findByTmdbId(42)).thenReturn(Optional.empty());
+        when(mediaItems.findByTitleIgnoreCaseAndReleaseYear("Same title", 2024))
+                .thenReturn(List.of(existing));
+        when(mediaItems.saveAndFlush(any(MediaItem.class)))
+                .thenAnswer(invocation -> invocation.getArgument(0));
+
+        MediaItem result = service.addToWishlist(wishlistMovie("Same title", 2024, 42));
+
+        assertNotSame(existing, result);
+        assertEquals(10, existing.getTmdbId());
+        assertEquals(42, result.getTmdbId());
+    }
+
+    @Test
+    void missingInputTmdbIdDoesNotClearExistingIdentity() {
+        MediaItem existing = new MediaItem("Same title");
+        existing.setTmdbId(10);
+        when(mediaItems.findByTitleIgnoreCaseAndReleaseYear("Same title", 2024))
+                .thenReturn(List.of(existing));
+        when(mediaItems.saveAndFlush(existing)).thenReturn(existing);
+
+        service.addToWishlist(wishlistMovie("Same title", 2024, null));
+
+        assertEquals(10, existing.getTmdbId());
+    }
+
+    @Test
+    void ambiguousWishlistDoesNotSaveOrMutateCandidates() {
+        MediaItem first = new MediaItem("Same");
+        MediaItem second = new MediaItem("Same");
+        when(mediaItems.findByTitleIgnoreCaseAndReleaseYear("Same", 2024))
+                .thenReturn(List.of(first, second));
+
+        AmbiguousMovieMatchException error = assertThrows(
+                AmbiguousMovieMatchException.class,
+                () -> service.addToWishlist(wishlistMovie("Same", 2024, null)));
+
+        assertEquals(List.of(first, second), error.getCandidates());
+        assertFalse(first.isWishlisted());
+        assertFalse(second.isWishlisted());
+        verify(mediaItems, never()).saveAndFlush(any(MediaItem.class));
+        verify(genres, never()).save(any(Genre.class));
+        verify(people, never()).save(any(Person.class));
+    }
+
+    @Test
+    void ambiguousViewingDoesNotCreateViewingOrSaveMovie() {
+        MediaItem first = new MediaItem("Same");
+        MediaItem second = new MediaItem("Same");
+        when(mediaItems.findByTitleIgnoreCaseAndReleaseYear("Same", 2024))
+                .thenReturn(List.of(first, second));
+
+        assertThrows(AmbiguousMovieMatchException.class,
+                () -> service.logViewing(logViewing("Same", 2024, null)));
+
+        assertTrue(first.getViewings().isEmpty());
+        assertTrue(second.getViewings().isEmpty());
+        verify(mediaItems, never()).saveAndFlush(any(MediaItem.class));
+        verify(viewings, never()).save(any(Viewing.class));
+        verify(genres, never()).save(any(Genre.class));
+        verify(people, never()).save(any(Person.class));
+    }
+
+    @Test
+    void selectedCandidateContinuesAmbiguousWishlistOperation() {
+        MediaItem selected = new MediaItem("Same");
+        selected.setId(10L);
+        MediaItem other = new MediaItem("Same");
+        other.setId(11L);
+        when(mediaItems.findByTitleIgnoreCaseAndReleaseYear("Same", 2024))
+                .thenReturn(List.of(selected, other));
+        when(mediaItems.saveAndFlush(selected)).thenReturn(selected);
+
+        MediaItem result = service.addToWishlist(wishlistMovie("Same", 2024, null), 10L);
+
+        assertSame(selected, result);
+        assertTrue(selected.isWishlisted());
+        assertFalse(other.isWishlisted());
+    }
+
+    @Test
+    void selectedCandidateContinuesAmbiguousViewingOperation() {
+        MediaItem selected = new MediaItem("Same");
+        selected.setId(10L);
+        MediaItem other = new MediaItem("Same");
+        other.setId(11L);
+        when(mediaItems.findByTitleIgnoreCaseAndReleaseYear("Same", 2024))
+                .thenReturn(List.of(selected, other));
+        when(mediaItems.saveAndFlush(selected)).thenReturn(selected);
+
+        Viewing result = service.logViewing(logViewing("Same", 2024, null), 10L);
+
+        assertSame(selected, result.getMediaItem());
+        assertEquals(1, selected.getViewings().size());
+        assertTrue(other.getViewings().isEmpty());
+    }
+
+    private WishlistMovie wishlistMovie(String title, Integer year, Integer tmdbId) {
+        return new WishlistMovie(title, year, List.of(), null, Set.of(), tmdbId, null);
+    }
+
+    private LogViewing logViewing(String title, Integer year, Integer tmdbId) {
+        return new LogViewing(title, year, List.of(), null, Set.of(),
+                LocalDate.of(2024, 1, 1), false, null, tmdbId, null);
     }
 
     @Test

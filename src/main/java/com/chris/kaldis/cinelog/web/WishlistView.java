@@ -1,6 +1,7 @@
 package com.chris.kaldis.cinelog.web;
 
 import com.chris.kaldis.cinelog.media.MediaItem;
+import com.chris.kaldis.cinelog.media.AmbiguousMovieMatchException;
 import com.chris.kaldis.cinelog.media.MediaService;
 import com.chris.kaldis.cinelog.media.WishlistMovie;
 import com.chris.kaldis.cinelog.tmdb.MovieLookup;
@@ -102,17 +103,42 @@ public class WishlistView extends MainLayout {
     }
 
     private void addToWishlist(MovieLookup movie, Dialog dialog) {
-        service.addToWishlist(new WishlistMovie(
+        WishlistMovie input = new WishlistMovie(
                 movie.title(),
                 movie.releaseYear(),
                 movie.directors(),
                 movie.runtimeMinutes(),
                 movie.genres(),
                 movie.tmdbId(),
-                movie.posterPath()));
-        dialog.close();
-        refresh();
-        Notification.show(movie.title() + " added to wishlist");
+                movie.posterPath());
+        try {
+            finishAddingToWishlist(input, movie.title(), dialog, null, false);
+        } catch (AmbiguousMovieMatchException e) {
+            MovieMatchDialog matchDialog = new MovieMatchDialog(
+                    e.getCandidates(),
+                    candidate -> finishAddingToWishlist(
+                            input, movie.title(), dialog, candidate.getId(), false),
+                    () -> finishAddingToWishlist(input, movie.title(), dialog, null, true));
+            matchDialog.open();
+        }
+    }
+
+    private void finishAddingToWishlist(WishlistMovie input, String title, Dialog searchDialog,
+                                        Long selectedMovieId, boolean createSeparate) {
+        try {
+            if (createSeparate) {
+                service.addToWishlistAsNew(input);
+            } else if (selectedMovieId != null) {
+                service.addToWishlist(input, selectedMovieId);
+            } else {
+                service.addToWishlist(input);
+            }
+            searchDialog.close();
+            refresh();
+            Notification.show(title + " added to wishlist");
+        } catch (IllegalArgumentException e) {
+            Notification.show(e.getMessage() != null ? e.getMessage() : "Unable to add to wishlist");
+        }
     }
 
     private void confirmRemove(MediaItem item) {

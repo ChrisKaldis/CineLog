@@ -41,9 +41,20 @@ public class MediaService {
 
     @Transactional
     public MediaItem addToWishlist(WishlistMovie input) {
-        MediaItem item = findExistingMovie(input)
-                .orElseGet(() -> newMovie(input));
+        return addToWishlist(input, resolveAutomatically(input));
+    }
 
+    @Transactional
+    public MediaItem addToWishlist(WishlistMovie input, Long selectedMovieId) {
+        return addToWishlist(input, resolveSelected(input, selectedMovieId));
+    }
+
+    @Transactional
+    public MediaItem addToWishlistAsNew(WishlistMovie input) {
+        return addToWishlist(input, resolveSeparate(input));
+    }
+
+    private MediaItem addToWishlist(WishlistMovie input, MediaItem item) {
         replaceMovieDetails(item, input);
         item.setWishlisted(true);
         return saveMovie(item);
@@ -70,9 +81,20 @@ public class MediaService {
 
     @Transactional
     public Viewing logViewing(LogViewing input) {
-        MediaItem item = findExistingMovie(input)
-                .orElseGet(() -> newMovie(input));
+        return logViewing(input, resolveAutomatically(input));
+    }
 
+    @Transactional
+    public Viewing logViewing(LogViewing input, Long selectedMovieId) {
+        return logViewing(input, resolveSelected(input, selectedMovieId));
+    }
+
+    @Transactional
+    public Viewing logViewingAsNew(LogViewing input) {
+        return logViewing(input, resolveSeparate(input));
+    }
+
+    private Viewing logViewing(LogViewing input, MediaItem item) {
         replaceMovieDetails(item, input);
         item.setWishlisted(false);
 
@@ -82,6 +104,11 @@ public class MediaService {
         // Cascade saves the viewing when the movie is saved.
         saveMovie(item);
         return viewing;
+    }
+
+    @Transactional(readOnly = true)
+    public MovieMatchResult matchMovie(MediaItemInput input) {
+        return findExistingMovie(input);
     }
 
     @Transactional
@@ -158,22 +185,60 @@ public class MediaService {
         return resolved;
     }
 
-    private Optional<MediaItem> findExistingMovie(MediaItemInput input) {
+    private MediaItem resolveAutomatically(MediaItemInput input) {
+        MovieMatchResult result = findExistingMovie(input);
+        if (result instanceof MovieMatchResult.Found found) {
+            return found.movie();
+        }
+        if (result instanceof MovieMatchResult.Ambiguous ambiguous) {
+            throw new AmbiguousMovieMatchException(ambiguous.candidates());
+        }
+        return newMovie(input);
+    }
+
+    private MediaItem resolveSelected(MediaItemInput input, Long selectedMovieId) {
+        MovieMatchResult result = findExistingMovie(input);
+        List<MediaItem> candidates = switch (result) {
+            case MovieMatchResult.Found found -> List.of(found.movie());
+            case MovieMatchResult.Ambiguous ambiguous -> ambiguous.candidates();
+            case MovieMatchResult.NotFound ignored -> List.of();
+        };
+        return candidates.stream()
+                .filter(candidate -> Objects.equals(candidate.getId(), selectedMovieId))
+                .findFirst()
+                .orElseThrow(() -> new IllegalArgumentException("Selected movie is not a match"));
+    }
+
+    private MediaItem resolveSeparate(MediaItemInput input) {
+        MovieMatchResult result = findExistingMovie(input);
+        if (result instanceof MovieMatchResult.Ambiguous) {
+            return newMovie(input);
+        }
+        throw new IllegalArgumentException("A separate movie can only be created for an ambiguous match");
+    }
+
+    private MovieMatchResult findExistingMovie(MediaItemInput input) {
         if (input.tmdbId() != null) {
             Optional<MediaItem> tmdbMatch = mediaItems.findByTmdbId(input.tmdbId());
             if (tmdbMatch.isPresent()) {
-                return tmdbMatch;
+                return new MovieMatchResult.Found(tmdbMatch.get());
             }
         }
-        if (input.releaseYear() == null) {
-            // No release year: reuse the existing item only when the title matches exactly one
-            // movie, otherwise we risk attaching the viewing to the wrong film.
-            List<MediaItem> matches = mediaItems.findByTitleIgnoreCase(input.title());
-            return matches.size() == 1
-                    ? Optional.of(matches.getFirst())
-                    : Optional.empty();
+
+        List<MediaItem> matches = input.releaseYear() == null
+                ? mediaItems.findByTitleIgnoreCase(input.title())
+                : mediaItems.findByTitleIgnoreCaseAndReleaseYear(input.title(), input.releaseYear());
+        if (input.tmdbId() != null) {
+            matches = matches.stream()
+                    .filter(movie -> movie.getTmdbId() == null)
+                    .toList();
         }
-        return mediaItems.findByTitleIgnoreCaseAndReleaseYear(input.title(), input.releaseYear());
+
+        return switch (matches.size()) {
+            case 0 -> new MovieMatchResult.NotFound();
+            case 1 -> new MovieMatchResult.Found(matches.getFirst());
+            default -> new MovieMatchResult.Ambiguous(matches);
+        };
     }
 
     private MediaItem newMovie(MediaItemInput input) {
@@ -187,7 +252,9 @@ public class MediaService {
         item.getDirectors().addAll(resolvePeople(input.directors()));
         item.setReleaseYear(input.releaseYear());
         item.setRuntimeMinutes(input.runtimeMinutes());
-        item.setTmdbId(input.tmdbId());
+        if (input.tmdbId() != null) {
+            item.setTmdbId(input.tmdbId());
+        }
         item.setPosterPath(input.posterPath());
     }
 
