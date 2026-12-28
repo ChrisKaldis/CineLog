@@ -19,6 +19,7 @@ public class TmdbLookupService {
     /** Up to {@code limit} matches; each match costs one extra details request. */
     public List<MovieLookup> findMatches(String title, Integer year, int limit) {
         return client.searchMovies(title, year).stream()
+                .filter(Objects::nonNull)
                 .limit(limit)
                 .map(result -> client.movieDetails(result.id()))
                 .filter(Objects::nonNull)
@@ -35,7 +36,11 @@ public class TmdbLookupService {
         if (releaseDate == null || releaseDate.length() < 4) {
             return null;
         }
-        return Integer.parseInt(releaseDate.substring(0, 4));
+        String year = releaseDate.substring(0, 4);
+        if (!year.chars().allMatch(Character::isDigit)) {
+            return null;
+        }
+        return Integer.parseInt(year);
     }
 
     private List<String> findDirectors(TmdbClient.Credits credits) {
@@ -43,6 +48,7 @@ public class TmdbLookupService {
             return List.of();
         }
         return credits.crew().stream()
+                .filter(Objects::nonNull)
                 .filter(c -> "Director".equals(c.job()))
                 .map(TmdbClient.CrewMember::name)
                 .filter(Objects::nonNull)
@@ -54,6 +60,7 @@ public class TmdbLookupService {
             return Set.of();
         }
         return genres.stream()
+                .filter(Objects::nonNull)
                 .map(TmdbClient.Genre::name)
                 .filter(Objects::nonNull)
                 .collect(Collectors.toSet());

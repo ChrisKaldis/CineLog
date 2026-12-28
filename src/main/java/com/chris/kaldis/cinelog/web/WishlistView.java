@@ -5,6 +5,7 @@ import com.chris.kaldis.cinelog.media.AmbiguousMovieMatchException;
 import com.chris.kaldis.cinelog.media.MediaService;
 import com.chris.kaldis.cinelog.media.WishlistMovie;
 import com.chris.kaldis.cinelog.tmdb.MovieLookup;
+import com.chris.kaldis.cinelog.tmdb.TmdbException;
 import com.chris.kaldis.cinelog.tmdb.TmdbLookupService;
 import com.vaadin.flow.component.button.Button;
 import com.vaadin.flow.component.confirmdialog.ConfirmDialog;
@@ -17,8 +18,6 @@ import com.vaadin.flow.component.orderedlayout.VerticalLayout;
 import com.vaadin.flow.component.textfield.TextField;
 import com.vaadin.flow.router.PageTitle;
 import com.vaadin.flow.router.Route;
-import org.springframework.web.client.RestClientException;
-
 import java.util.List;
 
 @Route("wishlist")
@@ -71,8 +70,8 @@ public class WishlistView extends MainLayout {
         List<MovieLookup> matches;
         try {
             matches = lookupService.findMatches(title, null, 5);
-        } catch (RestClientException e) {
-            Notification.show("TMDB lookup failed. Check TMDB_ACCESS_TOKEN and your connection.");
+        } catch (TmdbException e) {
+            Notification.show(e.getMessage());
             return;
         }
         if (matches.isEmpty()) {

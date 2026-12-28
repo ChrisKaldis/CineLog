@@ -4,6 +4,10 @@ vaadin:
 spring:
   application:
     name: cinelog
+  http:
+    clients:
+      connect-timeout: 2s
+      read-timeout: 5s
   datasource:
     url: jdbc:postgresql://${DB_HOST:localhost}:${DB_PORT:5432}/${POSTGRES_DB}
     username: cinelog_app

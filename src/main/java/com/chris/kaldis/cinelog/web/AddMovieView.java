@@ -8,6 +8,7 @@ import com.chris.kaldis.cinelog.media.MediaService;
 import com.chris.kaldis.cinelog.media.Viewing;
 import com.chris.kaldis.cinelog.tmdb.MovieLookup;
 import com.chris.kaldis.cinelog.tmdb.TmdbImages;
+import com.chris.kaldis.cinelog.tmdb.TmdbException;
 import com.chris.kaldis.cinelog.tmdb.TmdbLookupService;
 import com.vaadin.flow.component.UI;
 import com.vaadin.flow.component.button.Button;
@@ -29,8 +30,6 @@ import com.vaadin.flow.router.BeforeEnterObserver;
 import com.vaadin.flow.router.PageTitle;
 import com.vaadin.flow.router.Route;
 import com.vaadin.flow.router.RouteAlias;
-import org.springframework.web.client.RestClientException;
-
 import java.time.LocalDate;
 import java.util.Arrays;
 import java.util.List;
@@ -250,8 +249,8 @@ public class AddMovieView extends MainLayout implements BeforeEnterObserver {
         List<MovieLookup> matches;
         try {
             matches = lookupService.findMatches(titleField.getValue().trim(), releaseYearField.getValue(), 5);
-        } catch (RestClientException e) {
-            Notification.show("TMDB lookup failed. Check TMDB_ACCESS_TOKEN and your connection.");
+        } catch (TmdbException e) {
+            Notification.show(e.getMessage());
             return;
         }
         if (matches.isEmpty()) {
