@@ -91,20 +91,13 @@ Alternatively, run both app and database in Docker with `docker compose up --bui
 
 ## Run tests
 
-The test suite uses the PostgreSQL database from `docker compose`; it does not start an embedded database or a Testcontainers instance.
-
-Start the database and load the same local environment variables used by Compose:
+Docker must be running. Tests start an isolated PostgreSQL 17 Testcontainers database automatically; you do not need to start PostgreSQL through Docker Compose or configure `.env`.
 
 ```sh
-docker compose up -d postgres
-set -a
-. ./.env
-set +a
-unset POSTGRES_PASSWORD
 ./mvnw test
 ```
 
-The tests cover the Spring application context, media-service behavior, PostgreSQL-backed persistence, and TMDB lookup mapping. Integration tests run in transactions and roll back their database changes.
+Flyway creates the test schema using a dedicated migration account, and the application connects using a separate least-privilege runtime account. Integration tests run in transactions and roll back their database changes.
 
 ## Configuration files
 
