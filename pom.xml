@@ -11,20 +11,21 @@
 	<groupId>com.chris.kaldis</groupId>
 	<artifactId>cinelog</artifactId>
 	<version>0.0.1-SNAPSHOT</version>
-	<name/>
-	<description/>
-	<url/>
+	<name>CineLog</name>
+	<description>A self-hosted movie viewing log built with Spring Boot and Vaadin.</description>
+	<url>https://github.com/ChrisKaldis/CineLog</url>
 	<licenses>
-		<license/>
+		<license>
+			<name>MIT License</name>
+			<url>https://opensource.org/licenses/MIT</url>
+			<distribution>repo</distribution>
+		</license>
 	</licenses>
-	<developers>
-		<developer/>
-	</developers>
 	<scm>
-		<connection/>
-		<developerConnection/>
-		<tag/>
-		<url/>
+		<connection>scm:git:https://github.com/ChrisKaldis/CineLog.git</connection>
+		<developerConnection>scm:git:ssh://git@github.com/ChrisKaldis/CineLog.git</developerConnection>
+		<tag>HEAD</tag>
+		<url>https://github.com/ChrisKaldis/CineLog</url>
 	</scm>
 	<properties>
 		<java.version>21</java.version>
@@ -32,10 +33,6 @@
 		<project.build.outputTimestamp>1980-01-01T00:00:02Z</project.build.outputTimestamp>
 	</properties>
 	<dependencies>
-		<dependency>
-			<groupId>org.springframework.boot</groupId>
-			<artifactId>spring-boot-h2console</artifactId>
-		</dependency>
 		<dependency>
 			<groupId>org.springframework.boot</groupId>
 			<artifactId>spring-boot-starter-data-jpa</artifactId>
@@ -80,11 +77,6 @@
 			<artifactId>spring-boot-devtools</artifactId>
 			<scope>runtime</scope>
 			<optional>true</optional>
-		</dependency>
-		<dependency>
-			<groupId>com.h2database</groupId>
-			<artifactId>h2</artifactId>
-			<scope>runtime</scope>
 		</dependency>
 		<dependency>
 			<groupId>org.postgresql</groupId>
