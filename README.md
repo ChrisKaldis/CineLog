@@ -24,6 +24,16 @@ docker compose logs -f app
 
 Open `http://<server-address>:8080` (or the port set in `APP_PORT`). The database port is bound to localhost on the server and is not exposed to the network. Allow the app port through the server firewall only for clients that should access CineLog.
 
+### Health endpoints
+
+CineLog exposes these health endpoints for monitoring:
+
+- `/actuator/health` reports overall health.
+- `/actuator/health/liveness` reports whether the application process is running; it does not depend on PostgreSQL or TMDB.
+- `/actuator/health/readiness` reports whether the application can serve requests and includes PostgreSQL availability.
+
+Responses expose only the aggregate status, not component details. An unhealthy endpoint returns HTTP `503`; the Docker Compose health check uses the readiness endpoint.
+
 Stop the services with `docker compose down`. The named database volume persists. **Do not use `docker compose down -v` unless you intend to delete all CineLog data.**
 
 ### Provision an existing database

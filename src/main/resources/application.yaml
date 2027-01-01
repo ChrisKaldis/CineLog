@@ -23,5 +23,23 @@ spring:
     user: cinelog_migrator
     password: ${CINELOG_MIGRATOR_PASSWORD}
 
+management:
+  endpoint:
+    health:
+      enabled: true
+      show-details: never
+      show-components: never
+      probes:
+        enabled: true
+      group:
+        liveness:
+          include: livenessState
+        readiness:
+          include: readinessState,db
+  endpoints:
+    web:
+      exposure:
+        include: health
+
 tmdb:
   access-token: ${TMDB_ACCESS_TOKEN:}
