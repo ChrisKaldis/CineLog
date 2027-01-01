@@ -109,6 +109,10 @@ Docker must be running. Tests start an isolated PostgreSQL 17 Testcontainers dat
 
 Flyway creates the test schema using a dedicated migration account, and the application connects using a separate least-privilege runtime account. Integration tests run in transactions and roll back their database changes.
 
+## Continuous integration
+
+GitHub Actions runs CI on pushes to `main` and pull requests targeting `main`. It verifies the Maven project, runs unit and Testcontainers integration tests using Java 21, builds the production application and Docker image, and validates the Docker Compose configuration. The tests use an isolated PostgreSQL container; CI does not need TMDB credentials, production secrets, or an external database. Docker Compose is validated without starting its services.
+
 ## Configuration files
 
 - `.env` contains machine-specific database credentials and ports; never commit it or share it publicly. The application uses `CINELOG_APP_PASSWORD` at runtime and `CINELOG_MIGRATOR_PASSWORD` for Flyway.
