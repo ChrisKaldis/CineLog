@@ -8,49 +8,59 @@ import com.chris.kaldis.cinelog.media.MediaService;
 import com.chris.kaldis.cinelog.media.Viewing;
 import com.chris.kaldis.cinelog.tmdb.MovieLookup;
 import com.chris.kaldis.cinelog.tmdb.TmdbImages;
-import com.chris.kaldis.cinelog.tmdb.TmdbException;
 import com.chris.kaldis.cinelog.tmdb.TmdbLookupService;
+import com.vaadin.flow.component.HasValidation;
+import com.vaadin.flow.component.Key;
 import com.vaadin.flow.component.UI;
 import com.vaadin.flow.component.button.Button;
 import com.vaadin.flow.component.checkbox.Checkbox;
+import com.vaadin.flow.component.confirmdialog.ConfirmDialog;
 import com.vaadin.flow.component.datepicker.DatePicker;
 import com.vaadin.flow.component.dialog.Dialog;
 import com.vaadin.flow.component.html.H2;
 import com.vaadin.flow.component.html.Image;
+import com.vaadin.flow.component.html.Span;
+import com.vaadin.flow.component.icon.VaadinIcon;
 import com.vaadin.flow.component.formlayout.FormLayout;
 import com.vaadin.flow.component.notification.Notification;
 import com.vaadin.flow.component.orderedlayout.FlexComponent;
 import com.vaadin.flow.component.orderedlayout.HorizontalLayout;
-import com.vaadin.flow.component.orderedlayout.VerticalLayout;
 import com.vaadin.flow.component.textfield.IntegerField;
 import com.vaadin.flow.component.textfield.TextArea;
 import com.vaadin.flow.component.textfield.TextField;
 import com.vaadin.flow.router.BeforeEnterEvent;
 import com.vaadin.flow.router.BeforeEnterObserver;
+import com.vaadin.flow.router.BeforeLeaveEvent;
+import com.vaadin.flow.router.BeforeLeaveObserver;
 import com.vaadin.flow.router.PageTitle;
 import com.vaadin.flow.router.Route;
 import com.vaadin.flow.router.RouteAlias;
+import org.springframework.beans.factory.annotation.Qualifier;
+
 import java.time.LocalDate;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Set;
+import java.util.concurrent.ExecutorService;
 import java.util.stream.Collectors;
 
 @Route("add")
 @RouteAlias("edit/:viewingId")
 @PageTitle("CineLog - Add movie")
-public class AddMovieView extends MainLayout implements BeforeEnterObserver {
+public class AddMovieView extends MainLayout implements BeforeEnterObserver, BeforeLeaveObserver {
 
     // Transparent 1x1 gif so the preview always has a valid src before a poster is chosen.
     private static final String BLANK_POSTER =
             "data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7";
 
     private final MediaService service;
-    private final TmdbLookupService lookupService;
+    private final TmdbSearchRunner lookupRunner;
 
     private Long viewingId;
     private Integer tmdbId;
     private String posterPath;
+    private boolean formDirty;
+    private boolean saving;
 
     private final H2 heading = new H2("Log a movie");
     private final TextField titleField = new TextField("Title");
@@ -62,24 +72,63 @@ public class AddMovieView extends MainLayout implements BeforeEnterObserver {
     private final Checkbox inCinemaField = new Checkbox("Seen in cinema");
     private final TextArea commentsField = new TextArea("Comments");
     private final Image posterPreview = new Image(BLANK_POSTER, "Movie poster");
-    private final Button save = new Button("Save");
+    private final TmdbSearchStatus lookupStatus = new TmdbSearchStatus();
+    private final Button save = UiComponents.button("Save", VaadinIcon.CHECK);
+    private final Button cancelButton = UiComponents.button("Cancel", VaadinIcon.CLOSE);
+    private final Button lookupButton = UiComponents.button("Look up on TMDB", VaadinIcon.SEARCH);
 
-    public AddMovieView(MediaService service, TmdbLookupService lookupService) {
+    public AddMovieView(MediaService service, TmdbLookupService lookupService,
+                        @Qualifier("cinelogExecutor") ExecutorService executor) {
         super();
         this.service = service;
-        this.lookupService = lookupService;
+        this.lookupRunner = new TmdbSearchRunner(lookupService, executor);
 
+        titleField.setManualValidation(true);
+        watchedOnField.setManualValidation(true);
+        releaseYearField.setManualValidation(true);
+        runtimeField.setManualValidation(true);
         titleField.setRequiredIndicatorVisible(true);
+        watchedOnField.setRequiredIndicatorVisible(true);
+        titleField.addValueChangeListener(e -> {
+            formDirty = true;
+            lookupRunner.cancel();
+            lookupButton.setEnabled(true);
+            clearError(titleField);
+            lookupStatus.clear();
+        });
+        titleField.addKeyPressListener(Key.ENTER, e -> lookup());
+        watchedOnField.addValueChangeListener(e -> {
+            formDirty = true;
+            clearError(watchedOnField);
+        });
+        releaseYearField.addValueChangeListener(e -> {
+            formDirty = true;
+            lookupRunner.cancel();
+            lookupButton.setEnabled(true);
+            clearError(releaseYearField);
+            lookupStatus.clear();
+        });
+        runtimeField.addValueChangeListener(e -> {
+            formDirty = true;
+            clearError(runtimeField);
+        });
+        directorField.addValueChangeListener(e -> formDirty = true);
+        genresField.addValueChangeListener(e -> formDirty = true);
+        inCinemaField.addValueChangeListener(e -> formDirty = true);
+        commentsField.addValueChangeListener(e -> formDirty = true);
         watchedOnField.setValue(LocalDate.now());
         commentsField.setWidth("100%");
 
         posterPreview.setWidth("160px");
+        posterPreview.addClassName("movie-poster-preview");
         posterPreview.setVisible(false);
 
-        Button lookup = new Button("Look up on TMDB", e -> lookup());
+        lookupButton.addClickListener(e -> lookup());
 
         save.addThemeNames("primary");
         save.addClickListener(e -> save());
+        cancelButton.addThemeNames("tertiary");
+        cancelButton.addClickListener(e -> cancel());
 
         releaseYearField.setMin(1888);
         releaseYearField.setMax(2100);
@@ -88,18 +137,29 @@ public class AddMovieView extends MainLayout implements BeforeEnterObserver {
         FormLayout form = new FormLayout(
                 releaseYearField, directorField, runtimeField,
                 genresField, watchedOnField, inCinemaField, commentsField);
-        form.setResponsiveSteps(new FormLayout.ResponsiveStep("0", 2));
+        form.addClassName("movie-form");
+        form.setResponsiveSteps(
+                new FormLayout.ResponsiveStep("0", 1),
+                new FormLayout.ResponsiveStep("720px", 2));
 
         HorizontalLayout formRow = new HorizontalLayout(form, posterPreview);
+        formRow.addClassName("movie-form-row");
         formRow.setAlignItems(FlexComponent.Alignment.START);
 
-        HorizontalLayout titleRow = new HorizontalLayout(titleField, new FormAction("TMDB", lookup));
+        HorizontalLayout titleRow = new HorizontalLayout(titleField, new FormAction("TMDB", lookupButton));
+        titleRow.addClassName("movie-title-row");
         titleRow.setAlignItems(FlexComponent.Alignment.END);
+
+        HorizontalLayout formActions = new HorizontalLayout(save, cancelButton);
+        formActions.addClassName("movie-form-actions");
 
         addContent(heading,
                 titleRow,
+                lookupStatus,
                 formRow,
-                save);
+                formActions);
+        addDetachListener(event -> lookupRunner.cancel());
+        formDirty = false;
     }
 
     @Override
@@ -122,6 +182,10 @@ public class AddMovieView extends MainLayout implements BeforeEnterObserver {
     }
 
     private void populateForm(Viewing viewing) {
+        lookupRunner.cancel();
+        lookupButton.setEnabled(true);
+        clearValidation();
+        lookupStatus.clear();
         MediaItem item = viewing.getMediaItem();
         heading.setText("Edit viewing");
         save.setText("Update");
@@ -137,42 +201,41 @@ public class AddMovieView extends MainLayout implements BeforeEnterObserver {
         inCinemaField.setValue(viewing.isInCinema());
         commentsField.setValue(textOrEmpty(viewing.getComments()));
         updatePoster(item.getTitle(), item.getPosterPath());
+        formDirty = false;
     }
 
     private void save() {
-        String title = titleField.getValue().trim();
-        if (title.isEmpty() || watchedOnField.isEmpty()) {
-            Notification.show("Title and watched date are required");
+        if (saving || !isValid()) {
             return;
         }
-
-        if (!isValid()) {
-            return;
-        }
-
-        LogViewing input = new LogViewing(
-                title,
-                releaseYearField.getValue(),
-                parseDirectors(directorField.getValue()),
-                runtimeField.getValue(),
-                parseGenres(genresField.getValue()),
-                watchedOnField.getValue(),
-                inCinemaField.getValue(),
-                commentsField.getValue(),
-                tmdbId,
-                posterPath);
-
-        if (viewingId == null) {
-            logViewing(input);
-            return;
-        }
-
+        setSaving(true);
         try {
+            String title = titleField.getValue().trim();
+            LogViewing input = new LogViewing(
+                    title,
+                    releaseYearField.getValue(),
+                    parseDirectors(directorField.getValue()),
+                    runtimeField.getValue(),
+                    parseGenres(genresField.getValue()),
+                    watchedOnField.getValue(),
+                    inCinemaField.getValue(),
+                    commentsField.getValue(),
+                    tmdbId,
+                    posterPath);
+
+            if (viewingId == null) {
+                logViewing(input);
+                return;
+            }
+
             service.updateViewing(viewingId, input);
+            formDirty = false;
             Notification.show("Updated");
             UI.getCurrent().navigate(MoviesView.class);
         } catch (IllegalArgumentException e) {
             Notification.show(e.getMessage() != null ? e.getMessage() : "Unable to update viewing");
+        } finally {
+            setSaving(false);
         }
     }
 
@@ -189,6 +252,7 @@ public class AddMovieView extends MainLayout implements BeforeEnterObserver {
     }
 
     private void finishLogging(LogViewing input, Long selectedMovieId, boolean createSeparate) {
+        setSaving(true);
         try {
             if (createSeparate) {
                 service.logViewingAsNew(input);
@@ -197,11 +261,67 @@ public class AddMovieView extends MainLayout implements BeforeEnterObserver {
             } else {
                 service.logViewing(input);
             }
-            Notification.show("Saved");
+            formDirty = false;
             clearForm();
+            showSavedNotification();
         } catch (IllegalArgumentException e) {
             Notification.show(e.getMessage() != null ? e.getMessage() : "Unable to save viewing");
+        } finally {
+            setSaving(false);
         }
+    }
+
+    private void setSaving(boolean value) {
+        saving = value;
+        save.setEnabled(!value);
+        cancelButton.setEnabled(!value);
+    }
+
+    private void cancel() {
+        if (!formDirty) {
+            UI.getCurrent().navigate(MoviesView.class);
+            return;
+        }
+        ConfirmDialog dialog = discardDialog(() -> {
+            formDirty = false;
+            UI.getCurrent().navigate(MoviesView.class);
+        }, () -> {
+        });
+        dialog.open();
+    }
+
+    @Override
+    public void beforeLeave(BeforeLeaveEvent event) {
+        if (!formDirty) {
+            return;
+        }
+        var continuation = event.postpone();
+        ConfirmDialog dialog = discardDialog(() -> {
+            formDirty = false;
+            continuation.proceed();
+        }, continuation::cancel);
+        dialog.open();
+    }
+
+    private ConfirmDialog discardDialog(Runnable onDiscard, Runnable onCancel) {
+        ConfirmDialog dialog = new ConfirmDialog();
+        dialog.setHeader("Discard unsaved changes?");
+        dialog.setText("Your changes to this viewing have not been saved.");
+        dialog.setCancelable(true);
+        dialog.setCancelText("Keep editing");
+        dialog.setConfirmText("Discard changes");
+        dialog.setConfirmButtonTheme("error primary");
+        dialog.addConfirmListener(event -> onDiscard.run());
+        dialog.addCancelListener(event -> onCancel.run());
+        return dialog;
+    }
+
+    private void showSavedNotification() {
+        Button viewMovies = new Button("View movies",
+                event -> UI.getCurrent().navigate(MoviesView.class));
+        Notification notification = new Notification(new Span("Viewing saved"), viewMovies);
+        notification.setDuration(7000);
+        notification.open();
     }
 
     private Set<String> parseGenres(String text) {
@@ -225,6 +345,10 @@ public class AddMovieView extends MainLayout implements BeforeEnterObserver {
     }
 
     private void clearForm() {
+        lookupRunner.cancel();
+        lookupButton.setEnabled(true);
+        clearValidation();
+        lookupStatus.clear();
         viewingId = null;
         tmdbId = null;
         posterPath = null;
@@ -239,48 +363,54 @@ public class AddMovieView extends MainLayout implements BeforeEnterObserver {
         commentsField.clear();
         watchedOnField.setValue(LocalDate.now());
         posterPreview.setVisible(false);
+        formDirty = false;
     }
 
     private void lookup() {
-        if (titleField.isEmpty()) {
-            Notification.show("Enter a title first");
+        if (!lookupButton.isEnabled()) {
             return;
         }
-        List<MovieLookup> matches;
-        try {
-            matches = lookupService.findMatches(titleField.getValue().trim(), releaseYearField.getValue(), 5);
-        } catch (TmdbException e) {
-            Notification.show(e.getMessage());
-            return;
-        }
-        if (matches.isEmpty()) {
-            Notification.show("No TMDB match found");
+        String title = titleField.getValue().trim();
+        if (title.isEmpty()) {
+            lookupRunner.cancel();
+            lookupButton.setEnabled(true);
+            setError(titleField, "Enter a title to look up on TMDB.");
+            lookupStatus.clear();
             return;
         }
 
-        Dialog dialog = new Dialog();
-        dialog.setHeaderTitle("Pick the right film");
-
-        VerticalLayout options = createOptions(matches, dialog);
-
-        dialog.add(options);
-        dialog.getFooter().add(new Button("Cancel", e -> dialog.close()));
-        dialog.open();
+        clearError(titleField);
+        lookupButton.setEnabled(false);
+        lookupStatus.loading("Searching TMDB...");
+        lookupRunner.search(title, releaseYearField.getValue(), matches -> {
+            lookupButton.setEnabled(true);
+            if (matches.isEmpty()) {
+                lookupStatus.info("No TMDB matches found. Try another title.");
+                return;
+            }
+            lookupStatus.clear();
+            showLookupMatches(matches);
+        }, message -> {
+            lookupButton.setEnabled(true);
+            lookupStatus.error(message, this::lookup);
+        });
     }
 
-    private VerticalLayout createOptions(List<MovieLookup> matches, Dialog dialog) {
-        VerticalLayout options = new VerticalLayout();
-        for (MovieLookup m : matches) {
-            String year = m.releaseYear() == null ? "unknown year" : String.valueOf(m.releaseYear());
-            String directors = m.directors().isEmpty() ? "unknown director" : String.join(", ", m.directors());
-            Button option = new Button(m.title() + " (" + year + ") · " + directors, e -> {
-                fill(m);
-                dialog.close();
-            });
-            option.setWidthFull();
-            options.add(option);
-        }
-        return options;
+    private void showLookupMatches(List<MovieLookup> matches) {
+        Dialog dialog = new Dialog();
+        dialog.setHeaderTitle("Pick the right film");
+        dialog.setWidth("640px");
+        dialog.addClassName("movie-lookup-dialog");
+
+        MovieLookupOptions options = new MovieLookupOptions(matches, "Use this movie", VaadinIcon.CHECK, m -> {
+            fill(m);
+            dialog.close();
+        });
+
+        dialog.add(options);
+        dialog.getFooter().add(new Button("Cancel", UiComponents.icon(VaadinIcon.CLOSE),
+                e -> dialog.close()));
+        dialog.open();
     }
 
     private void fill(MovieLookup m) {
@@ -293,7 +423,7 @@ public class AddMovieView extends MainLayout implements BeforeEnterObserver {
         genresField.setValue(String.join(", ", m.genres()));
         updatePoster(m.title(), m.posterPath());
 
-        Notification.show("Filled in from TMDB");
+        lookupStatus.info("Details filled from TMDB. Review them before saving.");
     }
 
     private void updatePoster(String title, String path) {
@@ -320,16 +450,43 @@ public class AddMovieView extends MainLayout implements BeforeEnterObserver {
     }
 
     private boolean isValid() {
+        clearValidation();
+        boolean valid = true;
+        if (titleField.getValue().isBlank()) {
+            setError(titleField, "Title is required.");
+            valid = false;
+        }
+        if (watchedOnField.isEmpty()) {
+            setError(watchedOnField, "Watched date is required.");
+            valid = false;
+        }
         Integer year = releaseYearField.getValue();
         if (year != null && (year < 1888 || year > 2100)) {
-            Notification.show("Release year must be between 1888 and 2100");
-            return false;
+            setError(releaseYearField, "Enter a year between 1888 and 2100.");
+            valid = false;
         }
         Integer runtime = runtimeField.getValue();
         if (runtime != null && runtime < 1) {
-            Notification.show("Runtime must be at least 1 minute");
-            return false;
+            setError(runtimeField, "Runtime must be at least 1 minute.");
+            valid = false;
         }
-        return true;
+        return valid;
+    }
+
+    private void clearValidation() {
+        clearError(titleField);
+        clearError(watchedOnField);
+        clearError(releaseYearField);
+        clearError(runtimeField);
+    }
+
+    private void clearError(HasValidation field) {
+        field.setInvalid(false);
+        field.setErrorMessage(null);
+    }
+
+    private void setError(HasValidation field, String message) {
+        field.setErrorMessage(message);
+        field.setInvalid(true);
     }
 }

@@ -27,7 +27,7 @@ public class MovieDetailsDialog extends Dialog {
         }
         addDetail(details, "Release year", value(movie.getReleaseYear()));
         addDetail(details, "Directors", value(movie.directorNames()));
-        addDetail(details, "Runtime", movie.getRuntimeMinutes() == null
+        addDetail(details, "Runtime", movie.getRuntimeMinutes() == null || movie.getRuntimeMinutes() <= 0
                 ? "Not provided" : movie.getRuntimeMinutes() + " minutes");
         addDetail(details, "Genres", value(Genre.displayNames(movie.getGenres())));
         if (viewing != null) {
