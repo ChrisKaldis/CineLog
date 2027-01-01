@@ -404,9 +404,27 @@ class MediaServiceTests {
     }
 
     @Test
+    void viewingsDelegatesToNewestFirstQuery() {
+        List<Viewing> expected = List.of();
+        when(viewings.findAllByOrderByWatchedOnDesc()).thenReturn(expected);
+
+        assertSame(expected, service.viewings());
+    }
+
+    @Test
+    void viewingYearsAreDistinctAndNewestFirst() {
+        when(viewings.findDistinctWatchedOnDates()).thenReturn(List.of(
+                LocalDate.of(2023, 1, 1),
+                LocalDate.of(2024, 6, 1),
+                LocalDate.of(2023, 12, 1)));
+
+        assertEquals(List.of(2024, 2023), service.viewingYears());
+    }
+
+    @Test
     void viewingsForYearDelegatesToDateRange() {
         List<Viewing> expected = List.of();
-        when(viewings.findByWatchedOnBetweenOrderByWatchedOnAsc(
+        when(viewings.findByWatchedOnBetweenOrderByWatchedOnDesc(
                 LocalDate.of(2023, 1, 1), LocalDate.of(2023, 12, 31))).thenReturn(expected);
 
         assertSame(expected, service.viewingsForYear(2023));

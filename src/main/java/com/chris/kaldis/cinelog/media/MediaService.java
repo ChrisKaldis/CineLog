@@ -5,6 +5,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDate;
+import java.util.Comparator;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Objects;
@@ -28,8 +29,22 @@ public class MediaService {
     }
 
     @Transactional(readOnly = true)
+    public List<Viewing> viewings() {
+        return viewings.findAllByOrderByWatchedOnDesc();
+    }
+
+    @Transactional(readOnly = true)
+    public List<Integer> viewingYears() {
+        return viewings.findDistinctWatchedOnDates().stream()
+                .map(date -> date.getYear())
+                .distinct()
+                .sorted(Comparator.reverseOrder())
+                .toList();
+    }
+
+    @Transactional(readOnly = true)
     public List<Viewing> viewingsForYear(int year) {
-        return viewings.findByWatchedOnBetweenOrderByWatchedOnAsc(
+        return viewings.findByWatchedOnBetweenOrderByWatchedOnDesc(
                 LocalDate.of(year, 1, 1),
                 LocalDate.of(year, 12, 31));
     }

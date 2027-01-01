@@ -2,6 +2,7 @@ package com.chris.kaldis.cinelog.media;
 
 import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Query;
 
 import java.time.LocalDate;
 import java.util.List;
@@ -15,6 +16,12 @@ public interface ViewingRepository extends JpaRepository<Viewing, Long> {
 
     boolean existsByMediaItemId(Long mediaItemId);
 
+    @Query("select distinct v.watchedOn from Viewing v")
+    List<LocalDate> findDistinctWatchedOnDates();
+
     @EntityGraph(attributePaths = {"mediaItem", "mediaItem.genres", "mediaItem.directors"})
-    List<Viewing> findByWatchedOnBetweenOrderByWatchedOnAsc(LocalDate start, LocalDate end);
+    List<Viewing> findAllByOrderByWatchedOnDesc();
+
+    @EntityGraph(attributePaths = {"mediaItem", "mediaItem.genres", "mediaItem.directors"})
+    List<Viewing> findByWatchedOnBetweenOrderByWatchedOnDesc(LocalDate start, LocalDate end);
 }
